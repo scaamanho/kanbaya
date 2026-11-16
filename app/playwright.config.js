@@ -6,6 +6,6 @@ module.exports = defineConfig({
   webServer: {
     command: 'node tests\\server.js',
     url: 'http://127.0.0.1:8765/app/',
-    reuseExistingServer: false
+    reuseExistingServer: true
   }
 });

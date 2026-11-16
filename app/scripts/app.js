@@ -1,7 +1,7 @@
 'use strict';
 /* Kanbaya PWA. Persistencia transaccional local con Dexie. */
 (() => {
-  const PRODUCT_VERSION = '1.3.0';
+  const PRODUCT_VERSION = '1.3.1';
   const EMOJIS = ['😀', '😊', '😍', '👍', '🙌', '✅', '⭐', '🔥', '🎯', '🚀', '💡', '📌', '📅', '⏰', '🎉', '🌴', '☀️', '🌱', '💪', '❤️', '📝', '📚', '💻', '🏠', '🛒', '🎨'];
   const CUSTOM_COLORS = ['#ffffff', '#d9ebff', '#d7f5e8', '#ffe8c2', '#ffdce5', '#e9ddff', '#e8e8e8', '#343a40'];
   const BOARD_SHORTCUTS = [
@@ -675,7 +675,7 @@
             <button class="icon-btn" data-act="del-check" data-iid="${i.id}" aria-label="Delete item">✕</button></li>`).join('')}</ul>
           <div class="add-check"><input type="text" class="field" placeholder="Add an item…" maxlength="200" aria-label="New item"><button class="btn" data-act="add-check">Add</button></div>
           <h4>Personal comments · ${c.comments.length}</h4>
-          <div class="comments">${c.comments.map(x => `<article class="comment"><div>${esc(x.text)}</div><small>${new Date(x.created).toLocaleString('en-US')}</small><button class="link" data-act="del-comment" data-cid="${x.id}">Delete</button></article>`).join('') || '<p class="muted">No comments yet.</p>'}</div>
+          <div class="comments">${c.comments.map(x => `<article class="comment"><div class="markdown-body">${descriptionHTML(c, m.images, x.text)}</div><small>${new Date(x.created).toLocaleString('en-US')}</small><button class="link" data-act="del-comment" data-cid="${x.id}">Delete</button></article>`).join('') || '<p class="muted">No comments yet.</p>'}</div>
           <div class="add-comment"><textarea class="field" maxlength="2000" rows="2" placeholder="Write a note or comment…" aria-label="New comment"></textarea><button class="btn primary" data-act="add-comment">Add comment</button></div>
         </div>
         <aside class="m-side">
