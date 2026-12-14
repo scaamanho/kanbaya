@@ -98,7 +98,7 @@ The product version is defined by `PRODUCT_VERSION` in [app.js](app/scripts/app.
 
 Worker/cache version changes require explicit release authorization. When an asset release is authorized, update the `VERSION` constants in [boot.js](app/scripts/boot.js) and [sw.js](app/sw.js), and the versioned references in [index.html](app/index.html) together. The loader and the worker's versioned precache URLs derive their query parameter from their respective `VERSION` constant; no per-resource version edits are needed in the worker. Keep the precache resource list complete when adding or removing modules. Do not change a published schema under the same version number: add a new Dexie version and its migration.
 
-Product **1.1.0**, including Google Drive backups and the modular application scripts, uses coordinated asset/cache version **40**, so earlier installations can discover this release on their next online startup and offer **Activate update and reload**. No database schema migration or reinstall is needed for this release.
+Product **1.3.1** uses coordinated asset/cache version **42**, so earlier installations can discover this release on their next online startup and offer **Activate update and reload**. No database schema migration or reinstall is needed for this release.
 
 When opening `app/` on the same origin after using version 23 at the repository root, the application unregisters the old root-scoped worker and reloads. Close other old application tabs first. Kanbaya starts with its own database; data from the previous product is not imported. Old installations need a network connection for this transition; the old root URL and installed shortcut should be replaced with `app/`.
 

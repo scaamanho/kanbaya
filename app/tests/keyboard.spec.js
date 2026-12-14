@@ -29,6 +29,27 @@ test('view buttons select their named view directly and indicate the active view
   for (const view of views) await expect(page.getByRole('button', { name: view.name, exact: true })).toBeVisible();
 });
 
+test('active filters remain visible and can be cleared after closing the panel', async ({ page }) => {
+  await seed(page);
+  await page.getByRole('button', { name: 'Filter', exact: false }).click();
+  await page.getByRole('searchbox', { name: 'Keyword', exact: true }).fill('Tarea');
+  await page.getByRole('button', { name: 'Filter', exact: false }).click();
+  await expect(page.locator('.active-filters')).toContainText('1 active filter');
+  await page.locator('.active-filters').getByRole('button', { name: 'Clear all' }).click();
+  await expect(page.locator('.active-filters')).toHaveCount(0);
+  await expect(page.locator('.card')).not.toHaveCount(0);
+});
+
+test('mobile calendar retains the monthly grid and indicates horizontal scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await seed(page);
+  await page.getByRole('button', { name: 'Calendar', exact: true }).click();
+  await expect(page.locator('.calendar-scroll-hint')).toBeVisible();
+  await expect(page.locator('.cal-day')).toHaveCount(42);
+  const size = await page.locator('.calendar').evaluate(el => ({ width: el.clientWidth, content: el.scrollWidth }));
+  expect(size.content).toBeGreaterThan(size.width);
+});
+
 test('board shortcuts search, filter, switch views and show the responsive guide', async ({ page }) => {
   await seed(page);
   await page.locator('body').press('/');

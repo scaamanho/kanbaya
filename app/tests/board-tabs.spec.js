@@ -19,6 +19,20 @@ async function openFromMenu(page, name) {
   await expect(page.locator('.board-title')).toHaveValue(name);
 }
 
+test('switching or closing boards opens the next board in board view', async ({ page }) => {
+  await seed(page, boards(2));
+  for (const view of ['Calendar', 'Timeline']) {
+    await page.getByRole('button', { name: view, exact: true }).click();
+    await openFromMenu(page, 'Tablero 1');
+    await expect(page.getByRole('button', { name: 'Board', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.lists')).toBeVisible();
+    await page.getByRole('button', { name: view, exact: true }).click();
+    await page.getByRole('button', { name: 'Close Tablero 1 tab' }).click();
+    await expect(page.locator('.board-title')).toHaveValue('Tablero 0');
+    await expect(page.locator('.lists')).toBeVisible();
+  }
+});
+
 test('tabs share the top bar between Create and storage at desktop and mobile widths', async ({ page }) => {
   await seed(page, boards(3));
   await openFromMenu(page, 'Tablero 1');

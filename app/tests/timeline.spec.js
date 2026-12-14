@@ -26,6 +26,15 @@ async function drag(page, locator, pixels, cancel = false) {
   await page.mouse.up();
 }
 
+test('scheduled cards provide a direct keyboard-accessible date editor', async ({ page }) => {
+  await openTimeline(page, fixture(8));
+  await page.getByRole('button', { name: 'Edit dates for Tarea 0' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Card details: Tarea 0' })).toBeVisible();
+  await expect(page.locator('.due-date-section')).toHaveAttribute('open', '');
+  await expect(page.locator('.due-date-section summary')).toBeFocused();
+});
+
 test('timeline shows overlapping intervals, milestones and unscheduled cards and respects filters', async ({ page }) => {
   const data = fixture(12), cards = data.boards[0].lists[0].cards;
   Object.assign(cards[0], { title: 'Crossing month', startDate: '2026-10-20', due: '2026-12-03' });

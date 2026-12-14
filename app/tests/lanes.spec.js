@@ -29,6 +29,63 @@ async function setWip(page, value, id = 'list0') {
 }
 test.afterEach(({ page }) => { expect(page.laneErrors || []).toEqual([]); });
 
+test('custom lane and card colors use readable text including mid-gray', async ({ page }) => {
+  const data = fixture(8);
+  data.boards[0].lists[0].theme = '#888888';
+  data.boards[0].lists[0].cards[0].theme = '#888888';
+  await seed(page, data);
+  const selectors = [
+    '.list[data-id="list0"] .list-title',
+    '.list[data-id="list0"] .count',
+    '.card[data-id="card0"] .card-title',
+    '.card[data-id="card0"] .badge:not(.priority-badge):not(.overdue):not(.soon):not(.ok)'
+  ];
+  for (const selector of selectors) {
+    const text = page.locator(selector).first();
+    await expect(text).toBeVisible();
+    await expect(text).toHaveCSS('color', 'rgb(0, 0, 0)');
+    await expect(text).toHaveCSS('opacity', '1');
+  }
+});
+
+for (const theme of ['light', 'dark']) {
+  for (const laneColor of ['#d7ebe5', '#354453']) {
+    test(`lane editors remain legible with ${theme} theme and ${laneColor} lane`, async ({ page }) => {
+      const data = fixture(8);
+      data.theme = theme;
+      data.boards[0].lists[0].theme = laneColor;
+      await seed(page, data);
+      const contrast = locator => locator.evaluate(el => {
+        const style = getComputedStyle(el);
+        const luminance = color => {
+          const channels = color.match(/\d+/g).slice(0, 3).map(Number).map(value => value / 255)
+            .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+          return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+        };
+        const values = [luminance(style.color), luminance(style.backgroundColor)].sort((a, b) => b - a);
+        return (values[0] + 0.05) / (values[1] + 0.05);
+      });
+      await lane(page).getByRole('button', { name: 'Add a card' }).click();
+      const composer = lane(page).locator('.composer textarea');
+      await composer.fill('Readable text');
+      expect(await contrast(composer)).toBeGreaterThanOrEqual(4.5);
+      await composer.press('Escape');
+      await lane(page).getByRole('button', { name: 'Rename Pendientes' }).click();
+      expect(await contrast(lane(page).locator('.list-title-input'))).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+}
+
+test('lane titles can be renamed using the keyboard', async ({ page }) => {
+  await seed(page);
+  await lane(page).getByRole('button', { name: 'Rename Pendientes' }).press('Enter');
+  await page.locator('.list-title-input').fill('Ready');
+  await page.locator('.list-title-input').press('Enter');
+  await expect(lane(page).getByRole('button', { name: 'Rename Ready' })).toBeVisible();
+  await lane(page).getByRole('button', { name: 'Rename Ready' }).press('Space');
+  await expect(page.locator('.list-title-input')).toBeFocused();
+});
+
 test('collapses persistently, expands and Add card opens a collapsed list', async ({ page }) => {
   await seed(page);
   const width = await lane(page).evaluate(el => el.getBoundingClientRect().width);

@@ -14,7 +14,7 @@
       }).join('');
       return `<section class="timeline" aria-label="Board timeline">
         <div class="calendar-head"><button class="btn" data-act="month-prev" aria-label="Previous month">‹</button><h2>${month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h2><button class="btn" data-act="month-next" aria-label="Next month">›</button><button class="btn sm" data-act="month-today">Today</button></div>
-        <p class="timeline-help">Drag a bar to move dates or drag its ends to resize. Double-click a bar to open its card. Open a card to edit dates with the keyboard.</p>
+        <p class="timeline-help">Drag a bar to move dates or drag its ends to resize. Double-click a bar to open its card, or use Dates to edit dates with the keyboard.</p>
         <div class="timeline-scroll"><div class="timeline-table" style="--timeline-width:${days * TIMELINE_DAY_WIDTH}px">
           <div class="timeline-header"><span>Card</span><div class="timeline-days">${headers}</div></div>
           <div class="timeline-window" data-timeline-first="${first}" data-timeline-days="${days}"></div>
@@ -31,7 +31,7 @@
       const list = b.lists.find(l => l.id === c.listId);
       const priority = PRIORITIES.find(p => p.value === c.priority);
       return `<div class="timeline-row" data-virtual-id="${esc(c.id)}" tabindex="-1">
-        <button class="timeline-card" data-act="open-card" data-id="${esc(c.id)}" title="${esc(c.title)} — ${esc(list?.name || '')}"><strong>${esc(c.title)}</strong><small>${esc(list?.name || '')}</small></button>
+        <div class="timeline-card-wrap"><button class="timeline-card" data-act="open-card" data-id="${esc(c.id)}" title="${esc(c.title)} — ${esc(list?.name || '')}"><strong>${esc(c.title)}</strong><small>${esc(list?.name || '')}</small></button><button class="timeline-edit-dates" data-act="open-card" data-id="${esc(c.id)}" data-open-dates aria-label="Edit dates for ${esc(c.title)}">Dates</button></div>
         <div class="timeline-track" style="--timeline-days:${days}">
           <div class="timeline-bar ${milestone ? 'milestone' : ''} ${c.completed ? 'done' : ''} ${priority?.value ? `priority-${priority.value}` : ''}" style="left:${left * TIMELINE_DAY_WIDTH}px;width:${(right - left + 1) * TIMELINE_DAY_WIDTH}px" data-timeline-id="${esc(c.id)}" data-start="${esc(c.startDate || '')}" data-due="${esc(c.due || '')}" title="${esc(start)}${start === end ? '' : ' – ' + esc(end)}">
             ${!milestone && start >= first ? '<span class="timeline-handle start" data-timeline-handle="start"></span>' : ''}

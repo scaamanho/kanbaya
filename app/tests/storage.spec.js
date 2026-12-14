@@ -682,6 +682,7 @@ test('initialization rollback can retry after an interrupted transaction', async
   expect(await db(page, store => store.db.cards.count())).toBe(5);
 });
 test('a cached previous release detects the deployed update on startup and preserves data offline', async ({ page, context }) => {
+  const previousVersion = '27';
   await prepareDatabase(page, fixture(4));
   await page.goto('/app/tests/blank');
   await page.evaluate(async () => {
@@ -691,7 +692,7 @@ test('a cached previous release detects the deployed update on startup and prese
   });
   await page.goto('/app/#/b/board0');
   await expect(page.locator('.board-title')).toHaveValue('Tablero 0');
-  expect(await page.evaluate(() => [...document.scripts].filter(script => script.src).every(script => new URL(script.src).searchParams.get('v') === '27'))).toBe(true);
+  expect(await page.evaluate(version => [...document.scripts].filter(script => script.src).every(script => new URL(script.src).searchParams.get('v') === version), previousVersion)).toBe(true);
   await expect(page.locator('.update-notice')).toBeVisible();
   await page.locator('.card').filter({ hasText: 'Tarea 0' }).click();
   await page.getByLabel('Card title', { exact: true }).fill('Saved before updating');
@@ -704,9 +705,13 @@ test('a cached previous release detects the deployed update on startup and prese
   await expect(page.locator('.card').filter({ hasText: 'Saved before updating' })).toBeVisible();
   expect(await db(page, store => store.db.cards.count())).toBe(4);
   const cachesAfterUpdate = await page.evaluate(() => caches.keys());
-  expect(cachesAfterUpdate).toContain('kanbaya-pwa-v40');
-  expect(cachesAfterUpdate).not.toContain('kanbaya-pwa-v27');
-  expect(await page.evaluate(() => [...document.scripts].filter(script => script.src).every(script => new URL(script.src).searchParams.get('v') === '40'))).toBe(true);
+  const currentVersion = await page.locator('script[src*="scripts/boot.js"]').evaluate(script => new URL(script.src).searchParams.get('v'));
+  expect(currentVersion).toMatch(/^\d+$/);
+  expect(currentVersion).not.toBe(previousVersion);
+  expect(cachesAfterUpdate).toContain(`kanbaya-pwa-v${currentVersion}`);
+  expect(cachesAfterUpdate).not.toContain(`kanbaya-pwa-v${previousVersion}`);
+  expect(await page.evaluate(version => [...document.scripts].filter(script => script.src).every(script => new URL(script.src).searchParams.get('v') === version), currentVersion)).toBe(true);
+  expect(await page.locator('link[rel="stylesheet"]').evaluate(link => new URL(link.href).searchParams.get('v'))).toBe(currentVersion);
 
   await context.setOffline(true);
   await page.reload();

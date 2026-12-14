@@ -44,6 +44,7 @@ body {
 }
 body.modal-open { overflow: hidden; }
 #app { height: 100dvh; display: flex; flex-direction: column; }
+.startup-message { margin: auto; padding: 24px; color: var(--muted); }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
@@ -167,6 +168,8 @@ button { cursor: pointer; }
 .search::placeholder { color: rgba(255, 255, 255, .85); }
 .search:focus { background: var(--input-bg); color: var(--text); outline: 2px solid var(--primary); }
 .board-bar .btn { background: rgba(255, 255, 255, .25); color: #fff; }
+.board-views { display: flex; flex-wrap: wrap; gap: 4px; }
+.ui-icon { width: 16px; height: 16px; vertical-align: -3px; }
 .board-bar .btn:hover { background: rgba(255, 255, 255, .35); filter: none; }
 .board-bar .view-button[aria-pressed="true"] { background: #dcecff; color: #172b4d; }
 .board-bar .filter-toggle.has-filters { background: #dcecff; color: #172b4d; }
@@ -194,6 +197,7 @@ button { cursor: pointer; }
 .filter-panel-actions { position: sticky; bottom: -12px; display: flex; justify-content: space-between; gap: 8px; padding: 10px 0 0; background: var(--surface); }
 .filter-panel-actions .btn { color: var(--text); background: var(--hover); }
 .filter-panel-actions .btn.primary { color: var(--primary-text); }
+.active-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 6px 12px; background: var(--surface); color: var(--text); font-size: 13px; }
 
 .board-scroll { flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; padding: 12px; }
 .lists { display: flex; align-items: flex-start; gap: 12px; height: 100%; width: max-content; padding-right: 12px; }
@@ -209,7 +213,7 @@ button { cursor: pointer; }
 }
 .list-title { flex: 1; margin: 0; font-size: 14px; font-weight: 600; padding: 4px 0; overflow-wrap: anywhere; cursor: pointer; }
 .list-title-input {
-  flex: 1; min-width: 0; font-weight: 600; background: var(--input-bg); border: 2px solid var(--primary);
+  flex: 1; min-width: 0; font-weight: 600; background: var(--input-bg); color: var(--text); border: 2px solid var(--primary);
   border-radius: 6px; padding: 3px 6px;
 }
 .count { font-size: 12px; color: var(--muted); padding: 0 4px; }
@@ -221,6 +225,7 @@ button { cursor: pointer; }
 .expand-list { border: 0; border-radius: 6px; background: transparent; color: inherit; padding: 8px 12px; text-align: left; font-size: 12px; opacity: .8; }
 .expand-list:hover { background: var(--hover); opacity: 1; }
 .wip-count { flex: none; font-size: 11px; padding: 2px 5px; border-radius: 4px; background: var(--hover); }
+.list[style*="--lane-theme"] .wip-count:not(.at-limit) { background: transparent; outline: 1px solid currentColor; }
 .wip-count.at-limit { color: #172b4d; background: #f5cd47; }
 .list-cards.virtual-window { display: block; min-height: 8px; }
 .virtual-window > .card { margin-bottom: 8px; }
@@ -236,6 +241,7 @@ button { cursor: pointer; }
 .install-banner p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .install-actions { display: flex; align-items: center; gap: 4px; flex: none; }
 .list .count, .list .add-card { color: inherit; opacity: .72; }
+.list[style*="--lane-theme"] .count, .list[style*="--lane-theme"] .add-card { opacity: 1; }
 .list .add-card:hover { color: inherit; opacity: 1; }
 .add-card, .add-list > button {
   width: 100%; text-align: left; border: 0; background: transparent; color: var(--muted);
@@ -243,7 +249,7 @@ button { cursor: pointer; }
 }
 .add-card:hover, .add-list > button:hover { background: var(--hover); color: var(--text); }
 .composer textarea, .add-list input {
-  width: 100%; resize: none; border: 0; border-radius: 8px; padding: 8px 10px; background: var(--card-bg);
+  width: 100%; resize: none; border: 0; border-radius: 8px; padding: 8px 10px; background: var(--card-bg); color: var(--text);
   box-shadow: var(--card-shadow); margin-bottom: 8px; display: block;
 }
 .add-list {
@@ -260,6 +266,7 @@ button { cursor: pointer; }
 }
 .card:hover { outline: 2px solid var(--primary); outline-offset: -1px; }
 .card-title { overflow-wrap: anywhere; white-space: pre-wrap; }
+.card[style*="--card-theme"] .badge:not(.priority-badge):not(.overdue):not(.soon):not(.ok) { color: inherit; }
 .card-cover { display: block; width: calc(100% + 20px); height: 140px; margin: -8px -10px 8px; border-radius: 8px 8px 0 0; object-fit: cover; background: var(--hover); }
 .modal-cover { display: block; width: calc(100% + 48px); height: 200px; margin: -20px -24px 20px; border-radius: 12px 12px 0 0; object-fit: contain; background: var(--hover); }
 .image-source-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -337,11 +344,13 @@ button { cursor: pointer; }
 .badge.priority-critical { background: #f87168; }
 .card.is-done .card-title { opacity: .7; }
 .card.is-completed .card-title { opacity: .7; text-decoration: line-through; }
+.card.is-completed[style*="--card-theme"] .card-title { opacity: 1; }
 
 /* ---------- Calendario ---------- */
 .calendar { flex: 1; min-height: 0; overflow: auto; margin: 12px; padding: 12px; border-radius: 12px; background: var(--surface); color: var(--text); }
 .calendar-head { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px; }
 .calendar-head h2 { min-width: 210px; text-align: center; text-transform: capitalize; font-size: 18px; margin: 0; }
+.calendar-scroll-hint { display: none; }
 .calendar-grid { min-width: 640px; }
 .cal-week, .cal-cells { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .cal-week { text-align: center; color: var(--muted); font-size: 12px; padding: 8px 0; }
@@ -352,7 +361,7 @@ button { cursor: pointer; }
 .cal-day.today .cal-num { color: var(--primary-text); background: var(--primary); font-weight: 700; }
 .cal-event { display: block; width: 100%; margin-top: 3px; border: 0; border-radius: 4px; background: var(--primary); color: var(--primary-text); text-align: left; padding: 3px 5px; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-event.done { background: #4bce97; color: #172b4d; text-decoration: line-through; }
-@media (max-width: 600px) { .calendar { margin: 6px; padding: 8px; } .cal-day { min-height: 78px; padding: 3px; } .cal-event { padding: 2px; font-size: 10px; } .board-bar .spacer { display: none; } .search { flex: 1; min-width: 145px; } }
+@media (max-width: 600px) { .calendar { margin: 6px; padding: 8px; } .calendar .calendar-head { gap: 6px; } .calendar .calendar-head h2 { min-width: 0; flex: 1; font-size: 16px; } .calendar-scroll-hint { display: block; color: var(--muted); font-size: 12px; } .cal-day { min-height: 78px; padding: 3px; } .cal-event { min-height: 36px; padding: 5px; font-size: 12px; } .board-bar .spacer { display: none; } .search { flex: 1; min-width: 145px; } }
 
 /* ---------- Cronograma ---------- */
 .timeline { flex: 1; min-height: 0; overflow: auto; margin: 12px; padding: 12px; border-radius: 12px; background: var(--surface); color: var(--text); }
@@ -368,7 +377,10 @@ button { cursor: pointer; }
 .timeline-window { height: min(50vh, 500px); overflow-y: auto; }
 .timeline-row, .timeline-undated-row { height: 36px; margin-bottom: 8px; }
 .timeline-card { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; overflow: hidden; width: 200px; height: 36px; padding: 3px 8px; border: 0; border-right: 1px solid var(--border); background: var(--surface); color: var(--text); text-align: left; }
-.timeline-row .timeline-card { position: sticky; left: 0; z-index: 1; flex: 0 0 200px; }
+.timeline-card-wrap { position: sticky; left: 0; z-index: 1; display: flex; flex: 0 0 200px; min-width: 0; background: var(--surface); border-right: 1px solid var(--border); }
+.timeline-row .timeline-card { flex: 1; width: auto; min-width: 0; border-right: 0; }
+.timeline-edit-dates { flex: none; border: 0; padding: 0 6px; background: var(--surface); color: var(--primary); font-size: 12px; }
+.timeline-edit-dates:hover { background: var(--hover); }
 .timeline-card strong, .timeline-card small { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
 .timeline-card small { color: var(--muted); }
 .timeline-card:hover { background: var(--hover); }
@@ -581,3 +593,8 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none 
 .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (pointer: coarse) {
+  .modal .icon-btn, .list-header .icon-btn, .editor-tool { min-width: 44px; min-height: 44px; }
+  .theme-swatch { width: 44px; height: 44px; }
+  .board-bar .btn, .timeline-edit-dates { min-height: 44px; }
+}

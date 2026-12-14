@@ -3,7 +3,7 @@
 (() => {
   const PRODUCT_VERSION = '1.3.1';
   const EMOJIS = ['😀', '😊', '😍', '👍', '🙌', '✅', '⭐', '🔥', '🎯', '🚀', '💡', '📌', '📅', '⏰', '🎉', '🌴', '☀️', '🌱', '💪', '❤️', '📝', '📚', '💻', '🏠', '🛒', '🎨'];
-  const CUSTOM_COLORS = ['#ffffff', '#d9ebff', '#d7f5e8', '#ffe8c2', '#ffdce5', '#e9ddff', '#e8e8e8', '#343a40'];
+  const CUSTOM_COLORS = ['#f5f7fa', '#dce8f6', '#d7ebe5', '#f3e7d4', '#f1dee2', '#e6e0f0', '#e2e8eb', '#354453'];
   const BOARD_SHORTCUTS = [
     { key: 'n', action: 'add-card', label: 'New card in the focused list, or the first list' },
     { key: 'l', action: 'add-list', label: 'New list' },
@@ -12,14 +12,24 @@
     { key: 'v', action: 'toggle-view', label: 'Switch board / calendar' },
     { key: 'm', action: 'board-menu', label: 'Open board menu' }
   ];
+  const viewIcon = paths => `<svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  const icons = {
+    filter: viewIcon('<path d="M3 5h14M5 10h10M8 15h4"/>'),
+    board: viewIcon('<rect x="3" y="3" width="6" height="14" rx="1"/><rect x="11" y="3" width="6" height="10" rx="1"/>'),
+    calendar: viewIcon('<rect x="3" y="5" width="14" height="12" rx="1"/><path d="M6 3v4M14 3v4M3 9h14"/>'),
+    timeline: viewIcon('<path d="M3 5h14M3 10h14M3 15h14"/><path d="M6 5h4M10 10h5M5 15h7" stroke-width="3"/>'),
+    menu: viewIcon('<path d="M3 5h14M3 10h14M3 15h14"/>')
+  };
   const LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="kanbaya-k" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d7ff70"/><stop offset=".52" stop-color="#48db9a"/><stop offset="1" stop-color="#00a98f"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="#073b2a"/><path d="M14 10h11v18L43 10h14L35 30l23 24H43L25 36v18H14z" fill="url(#kanbaya-k)"/></svg>';
 
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const contrastText = hex => {
-    const n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-    return (r * 299 + g * 587 + b * 114) / 1000 > 155 ? '#172b4d' : '#ffffff';
+    const channels = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    return (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) ? '#000000' : '#ffffff';
   };
   const {
     PALETTE, PRIORITIES, WELCOME_PRIORITIES, BACKGROUNDS, uid, todayStr, fmtDate,
@@ -342,7 +352,7 @@
     const button = $('.filter-toggle'); if (!button) return;
     const count = activeFilterCount();
     button.classList.toggle('has-filters', count > 0);
-    button.innerHTML = `☷ Filter${count ? `<span class="filter-count">${count}</span>` : ''}`;
+    button.innerHTML = `${icons.filter} Filter${count ? `<span class="filter-count">${count}</span>` : ''}`;
   }
   const themeStyle = (color, surface, text) => color ? `style="--${surface}:${color};--${text}:${contrastText(color)}"` : '';
 
@@ -373,7 +383,7 @@
          <div class="row"><button class="btn primary sm" data-act="save-card">Add card</button><button class="icon-btn" data-act="cancel-card" aria-label="Cancel">✕</button></div></div>`
       : '<button class="add-card" data-act="add-card">＋ Add a card</button>';
     return `<section class="list ${l.collapsed ? 'is-collapsed' : ''}" ${themeStyle(l.theme, 'lane-theme', 'lane-theme-text')} data-id="${l.id}">
-      <div class="list-header"><h3 class="list-title" data-act="edit-list-title" title="Click to rename">${esc(l.name)}</h3>
+      <div class="list-header"><h3 class="list-title" role="button" tabindex="0" data-act="edit-list-title" title="Click to rename" aria-label="Rename ${esc(l.name)}">${esc(l.name)}</h3>
         <span class="count">${l.cardCount || 0}</span>
         ${l.wipLimit ? `<span class="wip-count ${(l.wipCount || 0) >= l.wipLimit ? 'at-limit' : ''}" title="WIP: non-archived, incomplete cards" aria-label="WIP ${l.wipCount || 0} of ${l.wipLimit}">${l.wipCount || 0}/${l.wipLimit}</span>` : ''}
         <button class="icon-btn" data-act="list-menu" aria-label="List actions">⋯</button></div>
@@ -396,13 +406,16 @@
         <textarea class="board-title" rows="1" maxlength="100" aria-label="Board name">${esc(b.name)}</textarea>
         <button class="icon-btn board-favorite-toggle" data-act="toggle-favorite" aria-label="${b.favorite ? `Remove ${esc(b.name)} from favorites` : `Add ${esc(b.name)} to favorites`}" aria-pressed="${!!b.favorite}" title="${b.favorite ? 'Remove from favorites' : 'Add to favorites'}">${b.favorite ? '★' : '☆'}</button>
         <span class="spacer"></span>
-        <button class="btn sm filter-toggle ${activeFilters ? 'has-filters' : ''}" data-act="toggle-filters" aria-expanded="${ui.filterOpen}" aria-controls="filter-panel">☷ Filter${activeFilters ? `<span class="filter-count">${activeFilters}</span>` : ''}</button>
-        <button class="btn sm view-button" data-act="show-board" aria-pressed="${ui.view === 'board'}"><span aria-hidden="true">☷</span> Board</button>
-        <button class="btn sm view-button" data-act="show-calendar" aria-pressed="${ui.view === 'calendar'}"><span aria-hidden="true">▦</span> Calendar</button>
-        <button class="btn sm view-button" data-act="show-timeline" aria-pressed="${ui.view === 'timeline'}"><span aria-hidden="true">▤</span> Timeline</button>
-        <button class="btn sm" data-act="board-menu">☰ Menu</button>
+        <button class="btn sm filter-toggle ${activeFilters ? 'has-filters' : ''}" data-act="toggle-filters" aria-expanded="${ui.filterOpen}" aria-controls="filter-panel">${icons.filter} Filter${activeFilters ? `<span class="filter-count">${activeFilters}</span>` : ''}</button>
+        <div class="board-views" role="group" aria-label="Board views">
+          <button class="btn sm view-button" data-act="show-board" aria-pressed="${ui.view === 'board'}">${icons.board} Board</button>
+          <button class="btn sm view-button" data-act="show-calendar" aria-pressed="${ui.view === 'calendar'}">${icons.calendar} Calendar</button>
+          <button class="btn sm view-button" data-act="show-timeline" aria-pressed="${ui.view === 'timeline'}">${icons.timeline} Timeline</button>
+        </div>
+        <button class="btn sm" data-act="board-menu">${icons.menu} Menu</button>
         ${ui.filterOpen ? filterPanelHTML(b) : ''}
       </div>
+      ${activeFilters ? `<div class="active-filters" aria-label="Active filters"><span>${activeFilters} active filter${activeFilters === 1 ? '' : 's'}</span><button class="link" data-act="toggle-filters">Review</button><button class="link" data-act="clear-filters">Clear all</button></div>` : ''}
       ${ui.view === 'calendar' ? calendarHTML(b) : ui.view === 'timeline' ? timelineView.html(ui.month) : `<div class="board-scroll"><div class="lists">${listsHTML(b)}</div></div>`}</main>`;
   }
 
@@ -430,7 +443,7 @@
       const key = dateKey(d);
       return `<div class="cal-day ${d.getMonth() !== m ? 'outside' : ''} ${key === todayStr() ? 'today' : ''}"><span class="cal-num">${d.getDate()}</span><div class="cal-events" data-virtual-day="${key}"></div></div>`;
     }).join('');
-    return `<section class="calendar"><div class="calendar-head"><button class="btn" data-act="month-prev" aria-label="Previous month">‹</button><h2>${month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h2><button class="btn" data-act="month-next" aria-label="Next month">›</button><button class="btn sm" data-act="month-today">Today</button></div><div class="calendar-grid"><div class="cal-week">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(x => `<strong>${x}</strong>`).join('')}</div><div class="cal-cells">${cells}</div></div></section>`;
+    return `<section class="calendar"><div class="calendar-head"><button class="btn" data-act="month-prev" aria-label="Previous month">‹</button><h2>${month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h2><button class="btn" data-act="month-next" aria-label="Next month">›</button><button class="btn sm" data-act="month-today">Today</button></div><p class="calendar-scroll-hint">Scroll horizontally to see the full month.</p><div class="calendar-grid"><div class="cal-week">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(x => `<strong>${x}</strong>`).join('')}</div><div class="cal-cells">${cells}</div></div></section>`;
   }
 
   function captureScroll() {
@@ -470,6 +483,7 @@
     renderCount++;
     document.documentElement.dataset.theme = state.theme === 'auto' ? '' : state.theme;
     const b = cur();
+    if ((b?.id ?? null) !== lastBoardId) ui.view = 'board';
     if (!dirty && !saveT) {
       state.boards.filter(board => board !== b).forEach(board => board.lists.forEach(list => { list.cards = []; }));
       store.adopt(state);
@@ -851,6 +865,8 @@
     }
     if (!html) ui.modal = null;
     root.innerHTML = html;
+    const dialog = $('.modal[role="dialog"]', root);
+    if (dialog) dialog.setAttribute('aria-label', m.type === 'card' ? `Card details: ${ctxCard()?.card.title || 'Untitled'}` : $('h3', dialog)?.textContent || 'Dialog');
     document.body.classList.toggle('modal-open', !!html);
     $('#app').inert = !!html;
     const ov = $('.overlay', root); if (ov) ov.scrollTop = prevScroll;
@@ -1213,6 +1229,7 @@
       inp.addEventListener('blur', () => run(() => {
         if (!inp.dataset.cancel) { const v = inp.value.trim(); if (v && v !== list.name) { list.name = v; save(); } }
         const h = document.createElement('h3'); h.className = 'list-title'; h.dataset.act = 'edit-list-title'; h.title = 'Click to rename'; h.textContent = list.name;
+        h.setAttribute('role', 'button'); h.setAttribute('tabindex', '0'); h.setAttribute('aria-label', `Rename ${list.name}`);
         inp.replaceWith(h);
       }), { once: true });
     },
@@ -1385,7 +1402,12 @@
       titles.forEach(t => l.cards.push(mkCard(t.slice(0, 500))));
       save(); ui.focus = '.composer textarea'; ui.scrollBottom = l.id; render();
     },
-    'open-card'(el) { ui.modal = { type: 'card', id: el.dataset.id }; ui.emojiOpen = false; ui.emojiTarget = null; render(); },
+    'open-card'(el) {
+      const dueOpen = el.hasAttribute('data-open-dates');
+      ui.modal = { type: 'card', id: el.dataset.id, dueOpen };
+      if (dueOpen) ui.focus = '.due-date-section summary';
+      ui.emojiOpen = false; ui.emojiTarget = null; render();
+    },
     'toggle-emoji'() {
       ui.emojiOpen = !ui.emojiOpen;
       $('.emoji-picker')?.toggleAttribute('hidden', !ui.emojiOpen);
@@ -1655,6 +1677,8 @@
       if (ui.composer || ui.addingList) { ui.composer = null; ui.addingList = false; render(); return; }
       if (editor.draft && ui.modal?.type === 'card') { e.preventDefault(); run(() => A['cancel-description']()); return; }
       if (ui.modal) { e.preventDefault(); run(() => closeModal()); return; }
+    } else if ((e.key === 'Enter' || e.key === ' ') && t.matches('.list-title')) {
+      e.preventDefault(); run(() => dispatch('edit-list-title', t, e));
     } else if (e.key === 'Enter') {
       if (t.matches('.composer textarea') && !e.shiftKey) { e.preventDefault(); run(() => A['save-card']()); }
       else if (t.matches('.add-list input')) { e.preventDefault(); run(() => A['save-list']()); }
@@ -1670,6 +1694,7 @@
   addEventListener('hashchange', () => run(async () => {
     if (editor.draft && location.hash === `#/b/${editor.draft.boardId}`) return;
     if (!await discardDescription()) { location.replace(`#/b/${editor.draft.boardId}`); return; }
+    if (cur()?.id !== lastBoardId) ui.view = 'board';
     openBoards = await store.updateOpenBoards({ add: cur()?.id });
     ui.modal = null; ui.q = ''; ui.filters = { status: [], due: [], labels: [] }; ui.filterOpen = false; ui.emojiOpen = false; ui.emojiTarget = null; ui.composer = null; ui.addingList = false; closeMenu(); render();
   }));
