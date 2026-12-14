@@ -1,7 +1,7 @@
 /* Service worker: la app funciona sin conexión.
    Estrategia: recursos versionados y activación coordinada.
    Si cambias archivos, sube el número de versión de CACHE. */
-const VERSION = '43';
+const VERSION = '44';
 const CACHE = 'kanbaya-pwa-v' + VERSION;
 const ASSETS = [
   './', 'index.html',

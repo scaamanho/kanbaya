@@ -144,6 +144,55 @@ test('timer settings remain accessible on a narrow screen', async ({ page }) => 
   expect(size.content).toBeLessThanOrEqual(size.width);
 });
 
+test('timer panel keeps a long linked card and controls within narrow light and dark layouts', async ({ page }) => {
+  const data = fixture(8);
+  const title = 'LongCardTitle'.repeat(12);
+  data.boards[0].lists[0].cards[0].title = title;
+  await page.setViewportSize({ width: 320, height: 800 });
+  await seed(page, data);
+  await page.locator('.card[data-id="card0"]').click();
+  await page.getByRole('button', { name: 'Focus with Pomodoro' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Pomodoro' });
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+    await expect(dialog.locator('.pomodoro-card')).toContainText(title);
+    await expect(dialog.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+    const sizes = await dialog.evaluate(el => ({
+      width: el.clientWidth,
+      content: el.scrollWidth,
+      cardWidth: el.querySelector('.pomodoro-card').clientWidth,
+      cardContent: el.querySelector('.pomodoro-card').scrollWidth
+    }));
+    expect(sizes.content).toBeLessThanOrEqual(sizes.width);
+    expect(sizes.cardContent).toBeLessThanOrEqual(sizes.cardWidth);
+  }
+});
+
+test('timer guidance and duration labels remain legible in both themes', async ({ page }) => {
+  await seed(page, fixture(8));
+  await page.getByRole('button', { name: 'Open Pomodoro timer' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Pomodoro' });
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+    for (const selector of ['.pomodoro-card .muted', '.pomodoro-section .muted', '.pomodoro-settings label']) {
+      const style = await dialog.locator(selector).first().evaluate(element => {
+        const luminance = color => {
+          const channels = color.match(/\d+/g).slice(0, 3).map(Number).map(value => {
+            value /= 255;
+            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+          });
+          return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+        };
+        const text = luminance(getComputedStyle(element).color);
+        const background = luminance(getComputedStyle(element.closest('.pomodoro-modal')).backgroundColor);
+        return { size: parseFloat(getComputedStyle(element).fontSize), contrast: (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05) };
+      });
+      expect(style.size, selector).toBeGreaterThanOrEqual(13);
+      expect(style.contrast, selector).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
+
 test('deleting a linked card removes its timer and history and undo restores them paused', async ({ page }) => {
   await seed(page, fixture(8));
   await expect(page.locator('.card[data-id="card0"]')).toBeVisible();

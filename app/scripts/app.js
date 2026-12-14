@@ -1,7 +1,7 @@
 'use strict';
 /* Kanbaya PWA. Persistencia transaccional local con Dexie. */
 (() => {
-  const PRODUCT_VERSION = '1.3.1';
+  const PRODUCT_VERSION = '1.3.2';
   const EMOJIS = ['😀', '😊', '😍', '👍', '🙌', '✅', '⭐', '🔥', '🎯', '🚀', '💡', '📌', '📅', '⏰', '🎉', '🌴', '☀️', '🌱', '💪', '❤️', '📝', '📚', '💻', '🏠', '🛒', '🎨'];
   const CUSTOM_COLORS = ['#f5f7fa', '#dce8f6', '#d7ebe5', '#f3e7d4', '#f1dee2', '#e6e0f0', '#e2e8eb', '#354453'];
   const BOARD_SHORTCUTS = [
@@ -703,23 +703,35 @@
     const locked = ['running', 'paused'].includes(pomodoro.status);
     const phase = { work: 'Focus', short: 'Short break', long: 'Long break' }[pomodoro.phase];
     return wrapModal(`<button class="icon-btn close" data-act="close-modal" aria-label="Close">✕</button>
-      <h3>Pomodoro</h3><p>${phase} · ${esc(pomodoro.status)}</p>
-      <p class="pomodoro-clock" data-pomodoro-clock>${pomodoroClock()}</p>
-      <p>${pomodoro.card ? `Card: ${esc(pomodoro.card.title)}` : 'No card selected'}</p>
-      ${pomodoro.card ? `<button class="btn sm" data-act="pomodoro-unlink" ${locked ? 'disabled' : ''}>Unlink card</button>` : '<p class="muted">Open a card and choose Focus with Pomodoro to link it.</p>'}
-      <div class="pomodoro-actions">
-        <button class="btn primary" data-act="pomodoro-start" ${pomodoro.status === 'running' ? 'disabled' : ''}>${pomodoro.status === 'complete' ? 'Start next phase' : pomodoro.status === 'paused' ? 'Resume' : 'Start'}</button>
-        <button class="btn" data-act="pomodoro-pause" ${pomodoro.status !== 'running' ? 'disabled' : ''}>Pause</button>
-        <button class="btn" data-act="pomodoro-reset">Reset</button>
-      </div>
-      <h4>Durations (minutes)</h4>
-      <div class="pomodoro-settings">${[['work', 'Focus'], ['short', 'Short break'], ['long', 'Long break']].map(([key, label]) => `<label>${label}<input type="number" min="1" max="180" step="1" data-pomodoro-duration="${key}" value="${pomodoro[key]}" ${locked ? 'disabled' : ''}></label>`).join('')}</div>
-      <button class="btn sm" data-act="pomodoro-configure" ${locked ? 'disabled' : ''}>Save durations</button>
-      <p class="muted">A long break follows every four completed focus sessions. Start each phase manually.</p>
-      <button class="btn sm" data-act="pomodoro-notifications">Enable browser notifications</button>
-      <p class="muted">Notifications require permission and an open app. They are not guaranteed when the app is closed.</p>
-      <h4>Recent focus sessions</h4>
-      ${pomodoroHistory.length ? `<ul class="pomodoro-history">${pomodoroHistory.map(item => `<li>${esc(new Date(item.completedAt).toLocaleString())} · ${item.duration} min${item.cardTitle ? ` · ${esc(item.cardTitle)}` : ''}</li>`).join('')}</ul>` : '<p class="muted">No completed sessions yet.</p>'}
+      <header class="pomodoro-heading"><h3>Pomodoro</h3><p>Make time for what matters.</p></header>
+      <section class="pomodoro-timer" aria-label="Current timer">
+        <p class="pomodoro-phase">${phase} · ${esc(pomodoro.status)}</p>
+        <p class="pomodoro-clock" data-pomodoro-clock>${pomodoroClock()}</p>
+        <div class="pomodoro-actions">
+          <button class="btn primary" data-act="pomodoro-start" ${pomodoro.status === 'running' ? 'disabled' : ''}>${pomodoro.status === 'complete' ? 'Start next phase' : pomodoro.status === 'paused' ? 'Resume' : 'Start'}</button>
+          <button class="btn" data-act="pomodoro-pause" ${pomodoro.status !== 'running' ? 'disabled' : ''}>Pause</button>
+          <button class="btn" data-act="pomodoro-reset">Reset</button>
+        </div>
+      </section>
+      <section class="pomodoro-card">
+        <p>${pomodoro.card ? `Card: ${esc(pomodoro.card.title)}` : 'No card selected'}</p>
+        ${pomodoro.card ? `<button class="btn sm" data-act="pomodoro-unlink" ${locked ? 'disabled' : ''}>Unlink card</button>` : '<p class="muted">Open a card and choose Focus with Pomodoro to link it.</p>'}
+      </section>
+      <section class="pomodoro-section">
+        <h4>Durations (minutes)</h4>
+        <div class="pomodoro-settings">${[['work', 'Focus'], ['short', 'Short break'], ['long', 'Long break']].map(([key, label]) => `<label>${label}<input type="number" min="1" max="180" step="1" data-pomodoro-duration="${key}" value="${pomodoro[key]}" ${locked ? 'disabled' : ''}></label>`).join('')}</div>
+        <button class="btn sm" data-act="pomodoro-configure" ${locked ? 'disabled' : ''}>Save durations</button>
+        <p class="muted">A long break follows every four completed focus sessions. Start each phase manually.</p>
+      </section>
+      <section class="pomodoro-section">
+        <h4>Notifications</h4>
+        <button class="btn sm" data-act="pomodoro-notifications">Enable browser notifications</button>
+        <p class="muted">Notifications require permission and an open app. They are not guaranteed when the app is closed.</p>
+      </section>
+      <section class="pomodoro-section">
+        <h4>Recent focus sessions</h4>
+        ${pomodoroHistory.length ? `<ul class="pomodoro-history">${pomodoroHistory.map(item => `<li>${esc(new Date(item.completedAt).toLocaleString())} · ${item.duration} min${item.cardTitle ? ` · ${esc(item.cardTitle)}` : ''}</li>`).join('')}</ul>` : '<p class="muted">No completed sessions yet.</p>'}
+      </section>
       <div class="actions"><button class="btn" data-act="close-modal">Close</button></div>`, 'narrow pomodoro-modal');
   }
 
