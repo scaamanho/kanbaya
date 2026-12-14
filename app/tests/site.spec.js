@@ -21,6 +21,39 @@ for (const width of [1280, 390, 320]) {
   });
 }
 
+test('mobile navigation remains visible and links to the page sections', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/project/');
+  const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+  for (const [name, id] of [['Features', 'funciones'], ['How it works', 'como-funciona'], ['Your data', 'tus-datos']]) {
+    const link = navigation.getByRole('link', { name });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('href', `#${id}`);
+  }
+  await navigation.getByRole('link', { name: 'Your data' }).click();
+  await expect(page).toHaveURL(/#tus-datos$/);
+  await expect(page.locator('#tus-datos')).toBeInViewport();
+});
+
+test('secondary landing labels remain legible against their surfaces', async ({ page }) => {
+  await page.goto('/project/');
+  for (const [label, surface] of [['.product-caption', '.product-frame'], ['.feature-index', '.feature-card']]) {
+    const contrast = await page.locator(label).first().evaluate((element, surfaceSelector) => {
+      const luminance = color => {
+        const channels = color.match(/\d+/g).slice(0, 3).map(Number).map(value => {
+          value /= 255;
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        });
+        return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+      };
+      const text = luminance(getComputedStyle(element).color);
+      const background = luminance(getComputedStyle(element.closest(surfaceSelector)).backgroundColor);
+      return (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
+    }, surface);
+    expect(contrast, label).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
 for (const width of [1280, 390]) {
   test(`full screenshots open and close at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });

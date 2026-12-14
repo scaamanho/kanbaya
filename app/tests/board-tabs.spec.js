@@ -66,6 +66,31 @@ test('tabs share the top bar between Create and storage at desktop and mobile wi
   }
 });
 
+test('mobile top bar controls retain usable targets without overlapping', async ({ page }) => {
+  await seed(page, boards(2));
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const install of [false, true]) {
+      await page.evaluate(available => {
+        window.kanbayaInstallAvailable = available;
+        window.dispatchEvent(new Event('kanbaya-install-change'));
+      }, install);
+      const controls = await page.locator('.topbar > button, .board-tab .icon-btn').evaluateAll(elements =>
+        elements.filter(element => element.getClientRects().length).map(element => {
+          const rect = element.getBoundingClientRect();
+          return { left: rect.left, right: rect.right, width: rect.width, height: rect.height };
+        })
+      );
+      for (const control of controls) {
+        expect(control.width).toBeGreaterThanOrEqual(24);
+        expect(control.height).toBeGreaterThanOrEqual(40);
+        expect(control.left).toBeGreaterThanOrEqual(0);
+        expect(control.right).toBeLessThanOrEqual(width);
+      }
+    }
+  }
+});
+
 test('open tabs persist, switch without duplicates and close without deleting boards', async ({ page }) => {
   await seed(page, boards(3));
   const tabs = page.getByRole('navigation', { name: 'Open boards' });

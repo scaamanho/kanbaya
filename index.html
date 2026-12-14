@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1d2125">
+  <meta name="theme-color" content="#f6f7f2">
   <meta name="description" content="Kanbaya is a personal space for organizing projects with Kanban boards, a calendar, and local storage.">
   <title>Kanbaya — make space for progress</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="site.css">
   <script src="site.js" defer></script>
 </head>
-<body>
+<body class="landing">
   <a class="skip-link" href="#contenido">Skip to content</a>
   <header class="site-header">
     <div class="container header-inner">
@@ -39,12 +39,12 @@
             <a class="button button-outline" href="app/?install=1">Install Kanbaya <span aria-hidden="true">↓</span></a>
             <a class="text-link" href="#como-funciona">See how it works <span aria-hidden="true">↓</span></a>
           </div>
-          <div class="hero-note"><span class="note-icon" aria-hidden="true">✦</span> Your projects, right in your browser.</div>
+          <div class="hero-note"><span class="note-icon" aria-hidden="true">✓</span> No account needed <span aria-hidden="true">·</span> Your projects stay in your browser</div>
         </div>
         <div class="hero-visual">
           <figure class="product-frame">
             <figcaption class="product-caption"><span>YOUR WORKSPACE</span><span>BOARD VIEW <span aria-hidden="true">↗</span></span></figcaption>
-            <a class="product-screen screenshot-link" href="assets/dashboard.png" data-screenshot aria-label="View full screenshot: Kanbaya Kanban board with lists and task cards"><img src="assets/dashboard.png" width="1916" height="943" alt="Kanbaya Kanban board with lists and task cards"></a>
+            <a class="product-screen screenshot-link" href="assets/dashboard.png" data-screenshot aria-label="View full screenshot: Kanbaya Kanban board with lists and task cards"><img src="assets/dashboard.png" width="1200" height="675" alt="Kanbaya Kanban board with lists and task cards"></a>
           </figure>
         </div>
       </div>
@@ -63,19 +63,19 @@
         </div>
         <div class="feature-grid">
           <article class="feature-card">
-            <div class="feature-icon icon-green" aria-hidden="true">▥</div>
+            <div class="feature-icon icon-green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16M5.5 8h1M11.5 8h1M17.5 8h1"/></svg></div>
             <h3>See the whole picture</h3>
             <p>Create boards and lists, move cards, and follow each project from first idea to finish.</p>
             <span class="feature-index">01 / BOARDS</span>
           </article>
           <article class="feature-card">
-            <div class="feature-icon icon-blue" aria-hidden="true">◷</div>
+            <div class="feature-icon icon-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 14h2M14 14h2M8 17h2"/></svg></div>
             <h3>Make time for it</h3>
             <p>Add due dates and switch to the calendar to see what's coming up.</p>
             <span class="feature-index">02 / CALENDAR</span>
           </article>
           <article class="feature-card">
-            <div class="feature-icon icon-purple" aria-hidden="true">✳</div>
+            <div class="feature-icon icon-purple" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4M8 11h6M11 8v6"/></svg></div>
             <h3>Focus on what matters</h3>
             <p>Use priorities, labels, search, and filters to find what needs your attention now.</p>
             <span class="feature-index">03 / FOCUS</span>
@@ -98,7 +98,7 @@
               <h3>Find your next move.</h3>
               <p>Bring the right work into focus with search and filters for status, due dates, and labels.</p>
             </div>
-            <a class="showcase-image screen-filter screenshot-link" href="assets/board_filter.png" data-screenshot aria-label="View full screenshot: Board with filters for status, due dates, and labels"><img src="assets/board_filter.png" width="1916" height="952" loading="lazy" alt="Board with filters for status, due dates, and labels"></a>
+            <a class="showcase-image screen-filter screenshot-link" href="assets/board_filter.png" data-screenshot aria-label="View full screenshot: Board with filters for status, due dates, and labels"><img src="assets/board_filter.png" width="1200" height="675" loading="lazy" alt="Board with filters for status, due dates, and labels"></a>
           </article>
           <article class="showcase-card">
             <div class="showcase-copy">
@@ -106,7 +106,7 @@
               <h3>Dates in perspective.</h3>
               <p>See due dates in a monthly view and plan for what's ahead.</p>
             </div>
-            <a class="showcase-image screen-calendar screenshot-link" href="assets/board_calendar.png" data-screenshot aria-label="View full screenshot: Monthly calendar view of a board"><img src="assets/board_calendar.png" width="1917" height="951" loading="lazy" alt="Monthly calendar view of a board"></a>
+            <a class="showcase-image screen-calendar screenshot-link" href="assets/board_calendar.png" data-screenshot aria-label="View full screenshot: Monthly calendar view of a board"><img src="assets/board_calendar.png" width="1200" height="675" loading="lazy" alt="Monthly calendar view of a board"></a>
           </article>
           <article class="showcase-card">
             <div class="showcase-copy">
@@ -114,7 +114,7 @@
               <h3>Keep the context close.</h3>
               <p>Give every task more detail with Markdown descriptions, checklists, comments, and attachments.</p>
             </div>
-            <a class="showcase-image screen-card screenshot-link" href="assets/board_card.png" data-screenshot aria-label="View full screenshot: Card details with labels, a description, and attachments"><img src="assets/board_card.png" width="1916" height="944" loading="lazy" alt="Card details with labels, a description, and attachments"></a>
+            <a class="showcase-image screen-card screenshot-link" href="assets/board_card.png" data-screenshot aria-label="View full screenshot: Card details with labels, a description, and attachments"><img src="assets/board_card.png" width="1200" height="675" loading="lazy" alt="Card details with labels, a description, and attachments"></a>
           </article>
           <article class="showcase-card">
             <div class="showcase-copy">
@@ -122,7 +122,7 @@
               <h3>Progress at a glance.</h3>
               <p>See how cards are distributed across lists and priorities, and keep track of due dates.</p>
             </div>
-            <a class="showcase-image screen-statistics screenshot-link" href="assets/board_statistics.png" data-screenshot aria-label="View full screenshot: Board statistics with cards by list and priority"><img src="assets/board_statistics.png" width="1913" height="941" loading="lazy" alt="Board statistics with cards by list and priority"></a>
+            <a class="showcase-image screen-statistics screenshot-link" href="assets/board_statistics.png" data-screenshot aria-label="View full screenshot: Board statistics with cards by list and priority"><img src="assets/board_statistics.png" width="1200" height="675" loading="lazy" alt="Board statistics with cards by list and priority"></a>
           </article>
           <article class="showcase-card">
             <div class="showcase-copy">
@@ -130,7 +130,7 @@
               <h3>Give your plans a timeframe.</h3>
               <p>See start and due dates together in a monthly timeline. Move tasks and adjust their duration by dragging.</p>
             </div>
-            <a class="showcase-image screenshot-link" href="assets/board_timeline.png" data-screenshot aria-label="View full screenshot: Monthly timeline with task start and due dates"><img src="assets/board_timeline.png" width="1916" height="950" loading="lazy" alt="Monthly timeline with task start and due dates"></a>
+            <a class="showcase-image screenshot-link" href="assets/board_timeline.png" data-screenshot aria-label="View full screenshot: Monthly timeline with task start and due dates"><img src="assets/board_timeline.png" width="1200" height="675" loading="lazy" alt="Monthly timeline with task start and due dates"></a>
           </article>
           <article class="showcase-card">
             <div class="showcase-copy">
@@ -138,7 +138,7 @@
               <h3>Make each board your own.</h3>
               <p>Change your board's background, manage labels and archived cards, and keep a backup close at hand.</p>
             </div>
-            <a class="showcase-image screen-menu screenshot-link" href="assets/board_menu.png" data-screenshot aria-label="View full screenshot: Board menu with backgrounds, labels, archives, and backup tools"><img src="assets/board_menu.png" width="1915" height="944" loading="lazy" alt="Board menu with backgrounds, labels, archives, and backup tools"></a>
+            <a class="showcase-image screen-menu screenshot-link" href="assets/board_menu.png" data-screenshot aria-label="View full screenshot: Board menu with backgrounds, labels, archives, and backup tools"><img src="assets/board_menu.png" width="1200" height="675" loading="lazy" alt="Board menu with backgrounds, labels, archives, and backup tools"></a>
           </article>
         </div>
         <div class="more-features">

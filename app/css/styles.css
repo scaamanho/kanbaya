@@ -107,7 +107,9 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 @media (max-width: 700px) {
   .brand span { display: none; }
   .topbar { gap: 4px; }
+  .topbar > button { min-width: 24px; min-height: 40px; }
   .topbar > .btn { padding-left: 6px; padding-right: 6px; }
+  .board-tab .icon-btn { height: 40px; }
   .storage-meter { width: 48px; }
   .storage-meter-head > span:first-child { display: none; }
   .pomodoro-toggle [data-pomodoro-clock] { display: none; }
