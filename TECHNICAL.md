@@ -86,6 +86,8 @@ Description references use `![name](attachment:id)` and are remapped when duplic
 
 Markdown uses bundled Marked and DOMPurify. Raw HTML is displayed as literal text rather than executed, and the resulting HTML is sanitized with DOMPurify. Links only allow HTTP, HTTPS and mailto destinations and open with `noopener noreferrer`. External Markdown images allow HTTP/HTTPS, load lazily without a referrer, and require a network connection; attached images remain local and work offline. Supported syntax and editor controls are listed in [Markdown descriptions](README.md#markdown-descriptions).
 
+Comments use the same renderer and retain their Markdown source in card details. Attachment references in comment text are remapped alongside descriptions when copying or importing cards.
+
 The editor stores a separate in-memory draft. Only **Save description** (or Ctrl+Enter / Cmd+Enter) changes the persisted Markdown. Editing other card properties or uploading attachments does not save that draft. **Cancel** or Escape leaves editing; abandoning changed text requires confirmation. Closing the card, navigation and browser unload also protect changed drafts. Update activation refuses an unsaved description. A draft survives card-modal rerenders, but it is not a persistent autosave; save it before reloading. Recovery exports include a separate pending description draft when one exists.
 
 ## PWA loading, versions and releases

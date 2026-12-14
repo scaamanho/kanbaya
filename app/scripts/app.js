@@ -676,7 +676,7 @@
           <div class="add-check"><input type="text" class="field" placeholder="Add an item…" maxlength="200" aria-label="New item"><button class="btn" data-act="add-check">Add</button></div>
           <h4>Personal comments · ${c.comments.length}</h4>
           <div class="comments">${c.comments.map(x => `<article class="comment"><div class="markdown-body">${descriptionHTML(c, m.images, x.text)}</div><small>${new Date(x.created).toLocaleString('en-US')}</small><button class="link" data-act="del-comment" data-cid="${x.id}">Delete</button></article>`).join('') || '<p class="muted">No comments yet.</p>'}</div>
-          <div class="add-comment"><textarea class="field" maxlength="2000" rows="2" placeholder="Write a note or comment…" aria-label="New comment"></textarea><button class="btn primary" data-act="add-comment">Add comment</button></div>
+          <div class="add-comment"><textarea class="field" maxlength="2000" rows="2" placeholder="Write a note or comment…" aria-label="New comment" aria-describedby="comment-markdown-help"></textarea><small class="muted" id="comment-markdown-help">Markdown supported: **bold**, *italic*, links, lists and more.</small><button class="btn primary" data-act="add-comment">Add comment</button></div>
         </div>
         <aside class="m-side">
           <label class="card-priority">Priority<select data-f="priority" aria-label="Priority">${PRIORITIES.map(p => `<option value="${p.value}" ${c.priority === p.value ? 'selected' : ''}>${p.label}</option>`).join('')}</select></label>
@@ -972,6 +972,7 @@
             card.imageIds = card.imageIds.map(id => ids.get(id) || id);
             card.coverImageId = ids.get(card.coverImageId) || card.coverImageId;
             card.desc = KanbayaStore.remapDescription(card.desc, ids);
+            card.comments.forEach(comment => { comment.text = KanbayaStore.remapDescription(comment.text, ids); });
           }
         }
         result.push(merged);

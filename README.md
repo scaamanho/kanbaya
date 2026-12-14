@@ -121,6 +121,8 @@ Opening a card shows its rendered description, not a textarea and a duplicated p
 
 The renderer supports CommonMark and GitHub-flavored Markdown: headings, paragraphs, emphasis, bold, strikethrough, links/autolinks, inline and reference images, nested ordered/unordered lists, read-only task checkboxes, blockquotes, inline/fenced code, horizontal rules, tables, escapes and hard line breaks. Language names on fenced code blocks are preserved; syntax highlighting, math, and nonstandard Markdown extensions are not included. Raw HTML is displayed as literal text rather than executed. Links allow HTTP, HTTPS and mailto destinations. External Markdown images require a network connection; attached images remain local and work offline.
 
+Personal comments also support this Markdown syntax and are rendered after being added. Existing comments are interpreted as Markdown; their stored text is unchanged. Attached-image references in comments are updated when cards or boards are copied or imported.
+
 The editor stores a separate in-memory draft. Only **Save description** (or Ctrl+Enter / Cmd+Enter) changes the persisted Markdown. Editing other card properties or uploading attachments does not save that draft. **Cancel** or Escape leaves editing; abandoning changed text requires confirmation. Closing the card, navigation and browser unload also protect changed drafts. Update activation refuses an unsaved description. Ctrl+B / Cmd+B, Ctrl+I / Cmd+I and Ctrl+K / Cmd+K format the selection. A draft survives card-modal rerenders, but it is not a persistent autosave; save it before reloading. Recovery exports include a separate pending description draft when one exists.
 
 ## Offline support and updates

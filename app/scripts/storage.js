@@ -342,6 +342,7 @@
       target.imageIds = [...ids.values()];
       target.coverImageId = ids.get(source.coverImageId) || null;
       target.desc = Store.remapDescription(target.desc, ids);
+      target.comments.forEach(comment => { comment.text = Store.remapDescription(comment.text, ids); });
     }
     async imageUsage() {
       let size = 0;

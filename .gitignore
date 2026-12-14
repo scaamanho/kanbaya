@@ -2,3 +2,8 @@ node_modules/
 test-results/
 playwright-report/
 PLAN*.md
+.github/
+#!.github/
+#.github/*
+#!.github/copilot-instructions.md
+.mcp.*
