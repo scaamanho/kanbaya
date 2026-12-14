@@ -1,5 +1,38 @@
 const { test, expect } = require('@playwright/test');
 
+test('landing exposes consistent search and sharing metadata in the initial HTML', async ({ request, page }) => {
+  const response = await request.get('/project/');
+  expect(response.status()).toBe(200);
+  const html = await response.text();
+  const metadata = await page.evaluate(source => {
+    const doc = new DOMParser().parseFromString(source, 'text/html');
+    const content = selector => doc.querySelector(selector)?.getAttribute('content');
+    return {
+      canonicals: [...doc.querySelectorAll('link[rel="canonical"]')].map(link => link.getAttribute('href')),
+      title: doc.title,
+      description: content('meta[name="description"]'),
+      socialTitle: content('meta[property="og:title"]'),
+      socialDescription: content('meta[property="og:description"]'),
+      socialUrl: content('meta[property="og:url"]'),
+      socialImage: content('meta[property="og:image"]'),
+      card: content('meta[name="twitter:card"]')
+    };
+  }, html);
+  expect(metadata.canonicals).toHaveLength(1);
+  const url = metadata.canonicals[0];
+  expect(new URL(url).protocol).toBe('https:');
+  expect(metadata.title).toMatch(/Kanbaya.*Kanban/i);
+  expect(metadata.description).toMatch(/Kanban/i);
+  expect(metadata.socialTitle).toBe(metadata.title);
+  expect(metadata.socialDescription).toBe(metadata.description);
+  expect(metadata.socialUrl).toBe(url);
+  expect(metadata.card).toBe('summary_large_image');
+  const image = new URL(metadata.socialImage);
+  expect(image.origin).toBe(new URL(url).origin);
+  expect(image.pathname.startsWith(new URL(url).pathname)).toBe(true);
+  expect((await request.get(`/project/${image.pathname.slice(new URL(url).pathname.length)}`)).status()).toBe(200);
+});
+
 for (const width of [1280, 390, 320]) {
   test(`product page works at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });

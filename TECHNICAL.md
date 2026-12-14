@@ -24,6 +24,8 @@ The product website lives at the repository root, with screenshots in [assets/](
 
 For production, publish the root `index.html`, `site.css`, `site.js`, `assets/`, `info/`, and `LICENSE`, together with `app/index.html`, `app/manifest.webmanifest`, `app/sw.js`, and the `app/scripts/`, `app/css/`, `app/vendor/`, and `app/icons/` directories under the same `app/` path. Do not publish `node_modules/`, `tests/`, or test reports. Deploy the complete resource set at the same origin and application path; pushing to GitHub alone is not a deployment.
 
+The landing page's canonical and Open Graph URLs point to the GitHub Pages deployment at `https://scaamanho.github.io/kanbaya/`. For a different public deployment, update the canonical URL, `og:url`, and `og:image` in `index.html` to its preferred HTTPS URL and screenshot location. Verify the deployed URLs and indexing separately.
+
 The public [Privacy Policy](info/privacy.html) and [Terms of Service](info/terms.html) work without JavaScript. Publish them before adding their full URLs in Google Auth Platform's Branding settings. Review the deployment-specific legal details as described in the README.
 
 Dexie is bundled locally in [vendor/dexie.min.js](app/vendor/dexie.min.js), with its [Apache-2.0 license](app/vendor/dexie.LICENSE). Markdown uses bundled [Marked](app/vendor/marked.umd.js) ([MIT license](app/vendor/marked.LICENSE)) and [DOMPurify](app/vendor/purify.min.js) ([Apache-2.0 license](app/vendor/dompurify.LICENSE)). These libraries are not downloaded from a CDN when the application runs. Preserve their licenses and notices when deploying or redistributing.
