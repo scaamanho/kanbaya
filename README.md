@@ -52,7 +52,7 @@ The public [Privacy Policy](info/privacy.html) and [Terms of Service](info/terms
 
 ## Using boards
 
-Opening a board adds a tab to the top bar between **Create** and the storage meter, while the **Boards** menu remains available. Tabs persist in this browser across restarts, including on the home screen. Closing a tab never deletes its board; closing the active tab opens the adjacent tab to its right, or to its left if there is none, and returns home when no tabs remain. The strip has no scrollbar; **Show open boards** lists all open tabs when space is limited, with a close button on each entry to close tabs without opening them. Navigation still asks before discarding an edited description. Open-tab preferences are stored separately from board backups.
+Opening a board adds a tab to the top bar between **Create** and the storage meter, while the **Boards** menu remains available. Tabs persist in this browser across restarts, including on the home screen. Closing a tab never deletes its board; closing the active tab opens the adjacent tab to its right, or to its left if there is none, and returns home when no tabs remain. When tabs overflow, use the arrows on desktop or swipe the strip on mobile to reach and close them. Selecting a board scrolls its tab into view. Navigation still asks before discarding an edited description. Open-tab preferences are stored separately from board backups.
 
 The home board search retains keyboard focus and the caret while filtering. Board names are sized using their rendered font metrics, wrap on narrow screens, and remain editable without clipping; long names on home tiles also wrap.
 
@@ -96,6 +96,12 @@ Use the **Board**, **Calendar**, and **Timeline** buttons to switch directly bet
 Use **Timeline** on a board to see a month at day resolution. Cards with both dates appear as inclusive bars, including intervals extending beyond the month; cards with only a start or due date appear as milestones. Cards without either date appear under **Unscheduled cards**, and archived cards are excluded. Search and filters apply to both sections. Navigate months with the arrows or **Today**. Drag a bar or milestone to move its date(s), or drag a visible end of a bar to resize it; ends cannot cross. Escape or a cancelled pointer gesture discards the drag. Use **Dates** beside a scheduled card to open its date editor with the keyboard. Timeline lists are virtualized and include offscreen cards.
 
 The initial sample board has date ranges within its creation month.
+
+### Pomodoro
+
+The global **Pomodoro** button opens a timer shared across this browser's tabs. Use **Focus with Pomodoro** inside a card to associate it with the timer; linking is optional. Start, pause, resume or reset the timer. Focus, short-break and long-break durations default to 25, 5 and 15 minutes and can be changed to 1–180 whole minutes after resetting. Every fourth completed focus session is followed by a long break; start each next phase manually.
+
+The 20 most recent completed focus sessions appear in the panel. All completed sessions are included in complete backups; a single-board backup includes sessions linked to that board. Removing a card also removes its linked sessions and timer. Undo restores them, with a running timer restored paused. Browser notifications require explicit permission. An in-app notice appears when a phase ends, but browsers cannot guarantee notifications while the application is closed.
 
 ## Cards and attachments
 

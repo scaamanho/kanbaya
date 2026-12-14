@@ -84,14 +84,7 @@
           n.prepend(icon);
         }
         n.addEventListener('click', e => { e.stopPropagation(); closeMenu(); if (it.fn) execute(it.fn); });
-        if (it.close) {
-          const row = document.createElement('div'); row.className = 'menu-tab-row'; row.setAttribute('role', 'none');
-          const button = document.createElement('button');
-          button.type = 'button'; button.className = 'icon-btn'; button.textContent = '✕';
-          button.setAttribute('role', 'menuitem'); button.setAttribute('aria-label', it.closeLabel);
-          button.addEventListener('click', e => { e.stopPropagation(); closeMenu(); execute(it.close); });
-          row.append(n, button); m.append(row);
-        } else m.append(n);
+        m.append(n);
       });
       document.body.append(m);
       const r = anchor.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;

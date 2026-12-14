@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const VERSION = '42';
+  const VERSION = '43';
   let installEvent = null;
   const installBanner = document.createElement('section');
   installBanner.className = 'install-banner';

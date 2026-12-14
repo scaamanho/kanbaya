@@ -44,6 +44,8 @@
   let saveT = null, toastT = null, drag = null, suppressClick = 0, renderCount = 0, lastBoardId = null;
   let storageUsage = null;
   let openBoards = [];
+  let pomodoro = KanbayaStore.defaultPomodoro(), pomodoroHistory = [], renderedPomodoro = '';
+  const pomodoroChannel = 'BroadcastChannel' in window ? new BroadcastChannel('kanbaya:pomodoro') : null;
 
   let ready = false, failed = false, dirty = false, running = false, renderPending = false;
   let work = Promise.resolve(), queued = 0, undoRequest = null;
@@ -116,7 +118,7 @@
           console.warn('Kanbaya: WIP limit', error);
           try {
             clearTimeout(saveT); saveT = null; dirty = false; undoRequest = null;
-            store.pendingImages.clear(); store.rebalances = [];
+            store.pendingImages.clear(); store.pendingPomodoroHistory.clear(); store.rebalances = [];
             state = await store.readState();
             if (ui.modal?.type === 'card' && cur()) {
               const exists = await store.db.cards.get([cur().id, ui.modal.id]);
@@ -128,6 +130,10 @@
             }
             running = false; renderPending = false; render(); toast(error.message);
           } catch (reloadError) { storageError(reloadError); }
+        } else if (error.name === 'PomodoroStateError') {
+          console.warn('Kanbaya: Pomodoro', error);
+          running = false; renderPending = false;
+          await syncPomodoro(); render(); toast(error.message);
         } else storageError(error);
       }
       finally { running = false; queued--; }
@@ -139,6 +145,10 @@
     if (saveT || dirty || queued || hasDescriptionChanges()) { e.preventDefault(); e.returnValue = ''; }
   });
   store.oncommit = () => channel?.postMessage({ revision: store.revision });
+  store.onpomodoro = () => {
+    pomodoroChannel?.postMessage('changed');
+    syncPomodoro().catch(storageError);
+  };
   store.onblocked = () => storageError(new Error('Close other Kanbaya tabs to upgrade the database.'));
   store.onversionchange = () => storageError(new Error('A new version of the database is available. Reload this tab.'));
 
@@ -283,19 +293,21 @@
       <button class="btn ghost" data-act="boards-menu">Boards ▾</button>
       <button class="btn primary sm" data-act="new-board">＋ Create</button>
       ${openBoards.length ? `<nav class="board-tabs" aria-label="Open boards">
-        <div class="board-tabs-scroll">
+        <button type="button" class="icon-btn board-tabs-arrow" data-act="scroll-board-tabs-left" aria-label="Scroll open boards left" title="Scroll open boards left" hidden>‹</button>
+        <div class="board-tabs-scroll" tabindex="0" aria-label="Scrollable open boards">
           ${openBoards.map(id => boardById(id)).filter(Boolean).map(board => `<div class="board-tab${board.id === cur()?.id ? ' active' : ''}">
             <a href="#/b/${esc(board.id)}" title="${esc(board.name)}"${board.id === cur()?.id ? ' aria-current="page"' : ''}>${esc(board.name)}</a>
             <button type="button" class="icon-btn" data-act="close-board-tab" data-id="${esc(board.id)}" aria-label="Close ${esc(board.name)} tab">✕</button>
           </div>`).join('')}
         </div>
-        <button type="button" class="icon-btn board-tabs-menu" data-act="open-boards-menu" aria-label="Show open boards" title="Show open boards">▾</button>
+        <button type="button" class="icon-btn board-tabs-arrow" data-act="scroll-board-tabs-right" aria-label="Scroll open boards right" title="Scroll open boards right" hidden>›</button>
       </nav>` : '<span class="spacer"></span>'}
       <div class="storage-meter" role="group" aria-label="Browser storage">
         <div class="storage-meter-head"><span>Storage</span><span class="storage-value">${usage === null ? 'Checking…' : `${usage}%`}</span></div>
         <div class="storage-track" role="progressbar" aria-label="Storage used" aria-valuemin="0" aria-valuemax="100"${usage === null ? '' : ` aria-valuenow="${usage}" aria-valuetext="${details} (${usage}%)" title="${details} (${usage}%)"`}><span style="width:${usage ?? 0}%"></span></div>
       </div>
       ${window.kanbayaInstallAvailable ? '<button class="btn ghost sm" type="button" data-install-trigger aria-label="⬇ Install" title="Install">⬇<span class="install-label"> Install</span></button>' : ''}
+      <button class="btn ghost sm pomodoro-toggle" data-act="open-pomodoro" aria-label="Open Pomodoro timer" title="Pomodoro"><span aria-hidden="true">◷</span> <span data-pomodoro-clock>${pomodoroClock()}</span></button>
       <button class="icon-btn" data-act="theme" title="Theme: ${themeName()}" aria-label="Change theme (current: ${themeName()})">${themeIcon()}</button>
       <button class="icon-btn" data-act="data-menu" title="Data" aria-label="Data menu">⋯</button>
     </header>`;
@@ -474,6 +486,18 @@
   }
   addEventListener('resize', sizeBoardTitle);
 
+  function updateBoardTabs() {
+    const tabs = $('.board-tabs-scroll'), nav = tabs?.parentElement;
+    if (!nav) return;
+    const left = $('[data-act="scroll-board-tabs-left"]', nav);
+    const right = $('[data-act="scroll-board-tabs-right"]', nav);
+    const showArrows = !matchMedia('(max-width: 700px)').matches && tabs.scrollWidth > nav.clientWidth + 1;
+    left.hidden = right.hidden = !showArrows;
+    left.disabled = tabs.scrollLeft <= 1;
+    right.disabled = tabs.scrollLeft + tabs.clientWidth >= tabs.scrollWidth - 1;
+  }
+  addEventListener('resize', updateBoardTabs);
+
   function render() {
     if (!ready || failed) return;
     if (running) { renderPending = true; return; }
@@ -503,12 +527,15 @@
     const tabs = $('.board-tabs-scroll');
     if (tabs) {
       tabs.scrollLeft = tabsScroll;
+      updateBoardTabs();
       const active = $('.board-tab.active', tabs);
       if (active && previousActiveTab !== $('a', active).getAttribute('href')) {
         const viewport = tabs.getBoundingClientRect(), item = active.getBoundingClientRect();
         if (item.left < viewport.left) tabs.scrollLeft -= viewport.left - item.left;
         else if (item.right > viewport.right) tabs.scrollLeft += item.right - viewport.right;
       }
+      updateBoardTabs();
+      tabs.addEventListener('scroll', updateBoardTabs, { passive: true });
     }
     sizeBoardTitle();
     restoreScroll(s, b?.id);
@@ -624,6 +651,78 @@
   const wrapModal = (inner, cls = '', overlayCls = '') =>
     `<div class="overlay ${overlayCls}" data-act="close-modal"><div class="modal ${cls}" role="dialog" aria-modal="true">${inner}</div></div>`;
 
+  function pomodoroClock() {
+    const remaining = pomodoro.status === 'running' ? Math.max(0, pomodoro.deadline - Date.now()) : pomodoro.remaining;
+    const seconds = Math.ceil(remaining / 1000);
+    return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  }
+  const pomodoroStateKey = () => JSON.stringify([pomodoro.phase, pomodoro.status, pomodoro.cycles, pomodoro.card, pomodoro.work, pomodoro.short, pomodoro.long]);
+  async function syncPomodoro() {
+    pomodoro = await store.readPomodoro();
+    $$('[data-pomodoro-clock]').forEach(element => { element.textContent = pomodoroClock(); });
+  }
+  async function tickPomodoro() {
+    if (!ready || failed) return;
+    const result = await store.changePomodoro('tick');
+    pomodoro = result.timer;
+    $$('[data-pomodoro-clock]').forEach(element => { element.textContent = pomodoroClock(); });
+    if (result.completed) await announcePomodoro(result.completedPhase);
+    if (renderedPomodoro !== pomodoroStateKey() && ui.modal?.type === 'pomodoro' && !document.activeElement?.matches('[data-pomodoro-duration]')) {
+      pomodoroHistory = await store.db.pomodoroHistory.orderBy('completedAt').reverse().limit(20).toArray();
+      renderModal();
+    }
+  }
+  async function announcePomodoro(phase) {
+    toast(`Pomodoro ${phase === 'work' ? 'work session' : 'break'} complete.`);
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+      const registration = await navigator.serviceWorker?.getRegistration();
+      if (registration) await registration.showNotification('Kanbaya Pomodoro', { body: 'Session complete. Start the next phase when ready.' });
+      else new Notification('Kanbaya Pomodoro', { body: 'Session complete. Start the next phase when ready.' });
+    } catch (error) {
+      console.warn('Kanbaya: notification unavailable', error);
+      toast('Pomodoro complete, but the browser notification could not be shown.');
+    }
+  }
+  async function updatePomodoro(action, payload) {
+    const result = await store.changePomodoro(action, payload);
+    pomodoro = result.timer;
+    if (result.completed) await announcePomodoro(result.completedPhase);
+  }
+  pomodoroChannel?.addEventListener('message', () => {
+    syncPomodoro().then(async () => {
+      if (ui.modal?.type !== 'pomodoro' || document.activeElement?.matches('[data-pomodoro-duration]')) return;
+      pomodoroHistory = await store.db.pomodoroHistory.orderBy('completedAt').reverse().limit(20).toArray();
+      renderModal();
+    }).catch(storageError);
+  });
+  setInterval(() => tickPomodoro().catch(storageError), 1000);
+
+  function pomodoroModal() {
+    renderedPomodoro = pomodoroStateKey();
+    const locked = ['running', 'paused'].includes(pomodoro.status);
+    const phase = { work: 'Focus', short: 'Short break', long: 'Long break' }[pomodoro.phase];
+    return wrapModal(`<button class="icon-btn close" data-act="close-modal" aria-label="Close">✕</button>
+      <h3>Pomodoro</h3><p>${phase} · ${esc(pomodoro.status)}</p>
+      <p class="pomodoro-clock" data-pomodoro-clock>${pomodoroClock()}</p>
+      <p>${pomodoro.card ? `Card: ${esc(pomodoro.card.title)}` : 'No card selected'}</p>
+      ${pomodoro.card ? `<button class="btn sm" data-act="pomodoro-unlink" ${locked ? 'disabled' : ''}>Unlink card</button>` : '<p class="muted">Open a card and choose Focus with Pomodoro to link it.</p>'}
+      <div class="pomodoro-actions">
+        <button class="btn primary" data-act="pomodoro-start" ${pomodoro.status === 'running' ? 'disabled' : ''}>${pomodoro.status === 'complete' ? 'Start next phase' : pomodoro.status === 'paused' ? 'Resume' : 'Start'}</button>
+        <button class="btn" data-act="pomodoro-pause" ${pomodoro.status !== 'running' ? 'disabled' : ''}>Pause</button>
+        <button class="btn" data-act="pomodoro-reset">Reset</button>
+      </div>
+      <h4>Durations (minutes)</h4>
+      <div class="pomodoro-settings">${[['work', 'Focus'], ['short', 'Short break'], ['long', 'Long break']].map(([key, label]) => `<label>${label}<input type="number" min="1" max="180" step="1" data-pomodoro-duration="${key}" value="${pomodoro[key]}" ${locked ? 'disabled' : ''}></label>`).join('')}</div>
+      <button class="btn sm" data-act="pomodoro-configure" ${locked ? 'disabled' : ''}>Save durations</button>
+      <p class="muted">A long break follows every four completed focus sessions. Start each phase manually.</p>
+      <button class="btn sm" data-act="pomodoro-notifications">Enable browser notifications</button>
+      <p class="muted">Notifications require permission and an open app. They are not guaranteed when the app is closed.</p>
+      <h4>Recent focus sessions</h4>
+      ${pomodoroHistory.length ? `<ul class="pomodoro-history">${pomodoroHistory.map(item => `<li>${esc(new Date(item.completedAt).toLocaleString())} · ${item.duration} min${item.cardTitle ? ` · ${esc(item.cardTitle)}` : ''}</li>`).join('')}</ul>` : '<p class="muted">No completed sessions yet.</p>'}
+      <div class="actions"><button class="btn" data-act="close-modal">Close</button></div>`, 'narrow pomodoro-modal');
+  }
+
   function newBoardModal() {
     return wrapModal(`<h3>Create board</h3>
       <div class="form-row"><label class="t" for="nb-name">Name</label><input id="nb-name" class="nb-name field" type="text" maxlength="100" placeholder="e.g. Web project"></div>
@@ -707,6 +806,7 @@
           <h4>Move to</h4>
           <select data-f="move" aria-label="Move to list">${b.lists.map(l => `<option value="${l.id}" ${l.id === list.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>
           <h4>Actions</h4>
+          <button class="btn block" data-act="pomodoro-link">Focus with Pomodoro</button>
           <button class="btn block" data-act="dup-card">⎘ Duplicate</button>
           <button class="btn block" data-act="save-template">☆ Save as template</button>
           ${c.archived ? '' : '<button class="btn block" data-act="archive-card">🗄 Archive</button>'}
@@ -861,6 +961,7 @@
     let html = '';
     if (m) {
       if (m.type === 'newboard') html = newBoardModal();
+      else if (m.type === 'pomodoro') html = pomodoroModal();
       else if (b) html = ({ card: cardModal, labels: labelsModal, archive: archiveModal, statistics: statisticsModal, boardmenu: boardMenuModal, templates: templatesModal, listtheme: listThemeModal, lanewip: laneWipModal, movelane: moveLaneModal }[m.type])?.(b, m) || '';
     }
     if (!html) ui.modal = null;
@@ -947,7 +1048,25 @@
       }
     }
     if (used.size !== images.length) throw new Error('The backup contains orphaned attachments.');
-    if (!source.length) throw new Error('empty');
+    const history = data.pomodoroHistory === undefined ? [] : data.pomodoroHistory;
+    if (!Array.isArray(history)) throw new Error('Invalid Pomodoro history.');
+    const historyIds = new Set();
+    for (const item of history) {
+      if (!item || typeof item.id !== 'string' || !item.id || historyIds.has(item.id) ||
+          !Number.isFinite(item.startedAt) || !Number.isFinite(item.completedAt) || item.completedAt < item.startedAt ||
+          !Number.isInteger(item.duration) || item.duration < 1 || item.duration > 180 ||
+          (item.cardTitle !== null && typeof item.cardTitle !== 'string') ||
+          ((item.boardId === null || item.cardId === null) && (item.boardId !== null || item.cardId !== null)) ||
+          (item.cardId !== null && !source.some(board => board.id === item.boardId && board.lists.some(list => list.cards.some(card => card.id === item.cardId))))) {
+        throw new Error('Invalid Pomodoro history entry.');
+      }
+      historyIds.add(item.id);
+    }
+    const savedHistory = await store.db.pomodoroHistory.bulkGet(history.map(item => item.id));
+    if (history.some((item, index) => savedHistory[index] && JSON.stringify(savedHistory[index]) !== JSON.stringify(item))) {
+      throw new Error('The backup contains a conflicting Pomodoro session.');
+    }
+    if (!source.length && !history.length) throw new Error('empty');
     return async () => {
       const localState = await store.exportState(source.map(board => board.id));
       const localBoards = new Map(localState.boards.map(board => [board.id, normBoard(board)]));
@@ -996,6 +1115,7 @@
       ui.modal = null;
       mutate(() => {
         staged.forEach(image => store.stageImage(image));
+        store.stagePomodoroHistory(history);
         for (const board of result) {
           const index = state.boards.findIndex(existing => existing.id === board.id);
           if (index < 0) state.boards.push(board); else state.boards[index] = board;
@@ -1107,6 +1227,32 @@
 
   /* ---------------- Acciones ---------------- */
   const A = {
+    async 'open-pomodoro'() {
+      await syncPomodoro();
+      pomodoroHistory = await store.db.pomodoroHistory.orderBy('completedAt').reverse().limit(20).toArray();
+      ui.modal = { type: 'pomodoro' }; render();
+    },
+    async 'pomodoro-link'() {
+      const card = ctxCard();
+      if (!card || !await discardDescription()) return;
+      if (['running', 'paused'].includes((await store.readPomodoro()).status)) {
+        toast('Reset the Pomodoro before changing the linked card.'); return;
+      }
+      await updatePomodoro('link', { boardId: card.b.id, id: card.card.id });
+      await A['open-pomodoro']();
+    },
+    async 'pomodoro-unlink'() { await updatePomodoro('unlink'); render(); },
+    async 'pomodoro-start'() { await updatePomodoro('start'); render(); },
+    async 'pomodoro-pause'() { await updatePomodoro('pause'); render(); },
+    async 'pomodoro-reset'() { await updatePomodoro('reset'); render(); },
+    async 'pomodoro-configure'() {
+      const inputs = $$('[data-pomodoro-duration]');
+      if (inputs.some(input => !input.validity.valid || !input.value)) { toast('Enter whole minutes between 1 and 180.'); return; }
+      const durations = Object.fromEntries(inputs.map(input => [input.dataset.pomodoroDuration, Number(input.value)]));
+      const current = await store.readPomodoro();
+      if (['running', 'paused'].includes(current.status)) { toast('Reset the Pomodoro before changing durations.'); await A['open-pomodoro'](); return; }
+      await updatePomodoro('configure', durations); render(); toast('Pomodoro durations saved.');
+    },
     theme() { const o = ['auto', 'light', 'dark']; state.theme = o[(o.indexOf(state.theme) + 1) % 3]; save(); render(); },
     'boards-menu'(el) {
       const favorites = state.boards.filter(b => b.favorite);
@@ -1119,18 +1265,8 @@
         { label: 'View all boards', href: '#/' }
       ]);
     },
-    'open-boards-menu'(el) {
-      openMenu(el, openBoards.map(id => boardById(id)).filter(Boolean).map(b => ({
-        label: (cur()?.id === b.id ? '✓ ' : '') + b.name, href: '#/b/' + b.id,
-        closeLabel: `Close ${b.name} tab`,
-        close: async () => {
-          const active = cur()?.id === b.id;
-          await A['close-board-tab']({ dataset: { id: b.id } });
-          const anchor = $('[data-act="open-boards-menu"]');
-          if (!active && anchor) { ui.focus = null; A['open-boards-menu'](anchor); }
-        }
-      })));
-    },
+    'scroll-board-tabs-left'() { const tabs = $('.board-tabs-scroll'); tabs.scrollLeft -= Math.max(tabs.clientWidth * .8, 80); updateBoardTabs(); },
+    'scroll-board-tabs-right'() { const tabs = $('.board-tabs-scroll'); tabs.scrollLeft += Math.max(tabs.clientWidth * .8, 80); updateBoardTabs(); },
     async 'close-board-tab'(el) {
       const id = el.dataset.id, index = openBoards.indexOf(id);
       if (index < 0) return;
@@ -1525,6 +1661,12 @@
     let el = t.closest('[data-act]');
     if (el?.matches('.description-view, .description-preview') && t.closest('a, button, input, label, select, textarea, summary')) el = null;
     const fn = el && A[el.dataset.act];
+    if (el?.dataset.act === 'pomodoro-notifications') {
+      if (!('Notification' in window)) { toast('Browser notifications are not available.'); return; }
+      Notification.requestPermission().then(permission => toast(permission === 'granted' ? 'Pomodoro notifications enabled.' : 'Pomodoro notifications were not enabled.'))
+        .catch(error => { console.error('Kanbaya: notification permission', error); toast('Could not request notification permission.'); });
+      return;
+    }
     if (el?.dataset.act === 'choose-attachments') { $('.image-files')?.click(); return; }
     const before = renderCount;
     run(async () => {
@@ -1696,6 +1838,7 @@
     if (!await discardDescription()) { location.replace(`#/b/${editor.draft.boardId}`); return; }
     if (cur()?.id !== lastBoardId) ui.view = 'board';
     openBoards = await store.updateOpenBoards({ add: cur()?.id });
+    await syncPomodoro();
     ui.modal = null; ui.q = ''; ui.filters = { status: [], due: [], labels: [] }; ui.filterOpen = false; ui.emojiOpen = false; ui.emojiTarget = null; ui.composer = null; ui.addingList = false; closeMenu(); render();
   }));
   async function refreshExternal() {

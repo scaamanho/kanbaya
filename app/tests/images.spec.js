@@ -343,7 +343,7 @@ test('upgrading a version 1 database preserves cards and adds an empty image sto
       return { title: (await store.db.cards.get(['old', 'preserved'])).title, count: await store.db.images.count(), version: store.db.verno };
     } finally { await store.db.delete(); }
   });
-  expect(result).toEqual({ title: 'Keep me', count: 0, version: 2 });
+  expect(result).toEqual({ title: 'Keep me', count: 0, version: 3 });
 });
 
 test('multi-file failures and truncated backups never partially save images', async ({ page }) => {

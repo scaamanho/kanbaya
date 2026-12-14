@@ -61,16 +61,7 @@ test('tabs share the top bar between Create and storage at desktop and mobile wi
         expect(item.right).toBeLessThanOrEqual(width);
         if (i) expect(item.left).toBeGreaterThanOrEqual(layout.elements[i - 1].right);
       }
-      await page.getByRole('button', { name: 'Show open boards' }).click();
-      await expect(page.getByRole('menuitem', { name: 'Tablero 0', exact: true })).toBeVisible();
-      if (width === 320 && install) {
-        await page.getByRole('menuitem', { name: 'Tablero 0', exact: true }).click();
-        await expect(page.locator('.board-title')).toHaveValue('Tablero 0');
-        await page.getByRole('button', { name: 'Close Tablero 0 tab' }).click();
-        await expect(page.locator('.board-title')).toHaveValue('Tablero 1');
-      } else {
-        await page.keyboard.press('Escape');
-      }
+      await expect(page.getByRole('button', { name: 'Show open boards' })).toHaveCount(0);
     }
   }
 });
@@ -185,29 +176,33 @@ test('closing or navigating away protects description drafts', async ({ page }) 
   await expect(page.locator('[data-act="close-board-tab"][data-id="board1"]')).toHaveCount(0);
 });
 
-test('overflow menu reaches hidden boards and deleted boards disappear', async ({ page }) => {
+test('desktop arrows reach hidden tabs and update when overflow changes', async ({ page }) => {
   await seed(page, boards(12));
-  for (let i = 1; i < 12; i++) await openFromMenu(page, `Tablero ${i}`);
   const tabs = page.getByRole('navigation', { name: 'Open boards' });
-  for (const width of [1280, 390, 320]) {
-    await page.setViewportSize({ width, height: 800 });
-    const bounds = await tabs.evaluate(el => {
-      const strip = el.querySelector('.board-tabs-scroll');
-      return { overflow: strip.scrollWidth > strip.clientWidth, overflowX: getComputedStyle(strip).overflowX,
-        right: el.getBoundingClientRect().right, width: innerWidth };
-    });
-    expect(bounds.overflow).toBe(true);
-    expect(bounds.overflowX).toBe('hidden');
-    expect(bounds.right).toBeLessThanOrEqual(bounds.width);
-    await tabs.getByRole('button', { name: 'Show open boards' }).click();
-    await page.getByRole('menuitem', { name: 'Tablero 0', exact: true }).click();
-    await expect(page.locator('.board-title')).toHaveValue('Tablero 0');
-    await expect(tabs.getByRole('link', { name: 'Tablero 0' })).toBeInViewport();
-    await tabs.getByRole('button', { name: 'Show open boards' }).click();
-    await page.getByRole('menuitem', { name: 'Tablero 11', exact: true }).click();
-    await expect(page.locator('.board-title')).toHaveValue('Tablero 11');
-    await expect(tabs.getByRole('link', { name: 'Tablero 11' })).toBeInViewport();
-  }
+  const left = tabs.getByRole('button', { name: 'Scroll open boards left' });
+  const right = tabs.getByRole('button', { name: 'Scroll open boards right' });
+  await expect(left).toBeHidden();
+  await expect(right).toBeHidden();
+  for (let i = 1; i < 12; i++) await openFromMenu(page, `Tablero ${i}`);
+  await expect(left).toBeVisible();
+  await expect(right).toBeDisabled();
+  await page.setViewportSize({ width: 2000, height: 800 });
+  await expect(left).toBeHidden();
+  await expect(right).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(left).toBeVisible();
+  for (let i = 0; i < 20 && await left.isEnabled(); i++) await left.click();
+  await expect(left).toBeDisabled();
+  await expect(tabs.getByRole('link', { name: 'Tablero 0' })).toBeInViewport();
+  await tabs.getByRole('button', { name: 'Close Tablero 0 tab' }).click();
+  await expect(page.locator('.board-title')).toHaveValue('Tablero 11');
+  await expect(tabs.getByRole('link', { name: 'Tablero 0' })).toHaveCount(0);
+  for (let i = 0; i < 20 && await right.isEnabled(); i++) await right.click();
+  await expect(right).toBeDisabled();
+  await expect(tabs.getByRole('link', { name: 'Tablero 11' })).toBeInViewport();
+  await openFromMenu(page, 'Tablero 1');
+  await expect(tabs.getByRole('link', { name: 'Tablero 1', exact: true })).toBeInViewport();
+  await openFromMenu(page, 'Tablero 11');
   await page.locator('[data-act="board-menu"]').click();
   await page.getByRole('button', { name: '🗑 Delete board' }).click();
   const confirmation = page.getByRole('dialog').filter({ hasText: 'Delete the board' });
@@ -215,26 +210,39 @@ test('overflow menu reaches hidden boards and deleted boards disappear', async (
   await expect(page.getByRole('heading', { name: 'Your boards' })).toBeVisible();
   await expect(tabs.getByRole('link', { name: 'Tablero 11' })).toHaveCount(0);
   await page.reload();
-  await expect(tabs.locator('.board-tab')).toHaveCount(11);
+  await expect(tabs.locator('.board-tab')).toHaveCount(10);
 });
 
-test('dropdown closes hidden inactive tabs without opening them and closes the active tab', async ({ page }) => {
-  await seed(page, boards(12));
-  for (let i = 1; i < 12; i++) await openFromMenu(page, `Tablero ${i}`);
-  await page.setViewportSize({ width: 320, height: 800 });
-  await page.getByRole('button', { name: 'Show open boards' }).click();
-  const menu = page.getByRole('menu');
-  for (const id of [0, 1]) {
-    await menu.getByRole('menuitem', { name: `Close Tablero ${id} tab`, exact: true }).click();
-    await expect(page.locator('.board-title')).toHaveValue('Tablero 11');
-    await expect(page).toHaveURL(/#\/b\/board11$/);
-    await expect(menu.getByRole('menuitem', { name: `Tablero ${id}`, exact: true })).toHaveCount(0);
-    await expect(page.locator(`.board-tab a[href="#/b/board${id}"]`)).toHaveCount(0);
+test('touch scrolling reaches and closes hidden tabs without opening them', async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: 'http://127.0.0.1:' + (process.env.KANBAYA_TEST_PORT || 8765),
+    viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+  try {
+    const page = await context.newPage();
+    await seed(page, boards(8));
+    for (let i = 1; i < 8; i++) await openFromMenu(page, `Tablero ${i}`);
+    const strip = page.locator('.board-tabs-scroll');
+    await expect(page.getByRole('button', { name: 'Scroll open boards left' })).toBeHidden();
+    const before = await strip.evaluate(el => el.scrollLeft);
+    expect(before).toBeGreaterThan(0);
+    const client = await context.newCDPSession(page);
+    const box = await strip.boundingBox();
+    const y = box.y + box.height / 2;
+    for (let attempt = 0; attempt < 30 && await strip.evaluate(el => el.scrollLeft) > 0; attempt++) {
+      await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + 4, y }] });
+      for (let step = 1; step <= 5; step++) {
+        await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: box.x + 4 + (box.width - 8) * step / 5, y }] });
+      }
+      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(100);
+    }
+    expect(await strip.evaluate(el => el.scrollLeft)).toBeLessThan(before);
+    await expect.poll(() => strip.evaluate(el => el.scrollLeft)).toBe(0);
+    await page.getByRole('button', { name: 'Close Tablero 0 tab' }).click();
+    await expect(page.locator('.board-title')).toHaveValue('Tablero 7');
+    await expect(page.locator('.board-tab a[href="#/b/board0"]')).toHaveCount(0);
+    await openFromMenu(page, 'Tablero 0');
+    await expect(page.locator('.board-tab.active a')).toHaveText('Tablero 0');
+  } finally {
+    await context.close();
   }
-  await menu.getByRole('menuitem', { name: 'Close Tablero 11 tab', exact: true }).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.board-title')).toHaveValue('Tablero 10');
-  await page.reload();
-  await expect(page.locator('.board-tab')).toHaveCount(9);
-  await openFromMenu(page, 'Tablero 0');
 });

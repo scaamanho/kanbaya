@@ -9,6 +9,7 @@ Architecture, implementation contracts, deployment and maintenance reference. Pr
 - [Persistence and transactions](#persistence-and-transactions)
 - [Loading, rendering and search](#loading-rendering-and-search)
 - [Lane metadata and WIP enforcement](#lane-metadata-and-wip-enforcement)
+- [Pomodoro timer and history](#pomodoro-timer-and-history)
 - [Attachment storage and processing](#attachment-storage-and-processing)
 - [Markdown rendering and drafts](#markdown-rendering-and-drafts)
 - [PWA loading, versions and releases](#pwa-loading-versions-and-releases)
@@ -44,7 +45,7 @@ The home screen displays the product version as non-interactive, secondary-color
 
 ## Persistence and transactions
 
-[storage.js](app/scripts/storage.js) centralizes the schema, queries, and transactions. The `kanbaya` IndexedDB database uses Dexie schema version 2 and separates `boards`, `lists`, `cards`, `cardDetails`, `images`, `templates`, and `settings`. Data and the initialization marker are committed together on first startup.
+[storage.js](app/scripts/storage.js) centralizes the schema, queries, and transactions. The `kanbaya` IndexedDB database uses Dexie schema version 3 and separates `boards`, `lists`, `cards`, `cardDetails`, `images`, `templates`, `pomodoroHistory`, and `settings`. Data and the initialization marker are committed together on first startup.
 
 - Edits compare only loaded metadata and records against their committed snapshot. Only changed records and affected counters are written, rather than a JSON representation of all boards.
 - Moving, deleting, importing, and undoing use transactions. Deletions include details and relationships. Undo restores only the affected operation and refuses to overwrite later revisions.
@@ -69,6 +70,12 @@ The initial sample board has date ranges within its creation month. An existing 
 Lane options are optional metadata in the existing `lists` store (`collapsed`, `wipLimit`); no schema upgrade or card rewrite is needed. WIP counts are derived from persisted cards, and options survive reloads, backups and import. WIP counts only non-archived, incomplete cards, including offscreen cards regardless of search or filters; `0` means unlimited.
 
 WIP is enforced inside the same IndexedDB transaction as card changes, for manual/batch creation, drag/drop, card moves, templates, duplication, restoration, reopening completed cards, import and Undo. If an operation increases WIP beyond the limit, **the entire operation rolls back**, including details and attachment writes, and a notification explains the refusal; the app remains editable. Reordering or editing existing cards does not consume extra capacity. Lowering a limit below current usage keeps every existing card and blocks increases until there is capacity. New imported/duplicated lanes must also satisfy their WIP limits. Undo cannot reintroduce cards beyond the resulting lane limit. Cross-tab revision checks still prevent stale writes.
+
+## Pomodoro timer and history
+
+The global Pomodoro state is stored in `settings`; completed focus sessions use `pomodoroHistory`. Timer changes and completion are serialized in IndexedDB transactions and signaled across tabs independently of board revisions. A running timer stores an absolute deadline, so elapsed time is recovered after reload or background throttling. Notifications depend on browser permission and an open app.
+
+Deleting a linked card, list or board removes associated sessions and the timer in the same transaction. Undo restores those records, pausing a previously running timer; it refuses to replace a newly created timer. Complete backups include unlinked sessions and sessions for their boards; single-board backups include only sessions linked to that board. Import deduplicates session IDs and rejects conflicting entries or missing card references. Older backups without history remain valid; older app versions cannot be relied on to preserve the new history when re-exporting.
 
 ## Attachment storage and processing
 
@@ -98,7 +105,7 @@ The product version is defined by `PRODUCT_VERSION` in [app.js](app/scripts/app.
 
 Worker/cache version changes require explicit release authorization. When an asset release is authorized, update the `VERSION` constants in [boot.js](app/scripts/boot.js) and [sw.js](app/sw.js), and the versioned references in [index.html](app/index.html) together. The loader and the worker's versioned precache URLs derive their query parameter from their respective `VERSION` constant; no per-resource version edits are needed in the worker. Keep the precache resource list complete when adding or removing modules. Do not change a published schema under the same version number: add a new Dexie version and its migration.
 
-Product **1.3.1** uses coordinated asset/cache version **42**, so earlier installations can discover this release on their next online startup and offer **Activate update and reload**. No database schema migration or reinstall is needed for this release.
+Product **1.3.1** uses coordinated asset/cache version **43**, so earlier installations can discover this release on their next online startup and offer **Activate update and reload**. The database upgrades to schema version 3 to store Pomodoro history.
 
 When opening `app/` on the same origin after using version 23 at the repository root, the application unregisters the old root-scoped worker and reloads. Close other old application tabs first. Kanbaya starts with its own database; data from the previous product is not imported. Old installations need a network connection for this transition; the old root URL and installed shortcut should be replaced with `app/`.
 

@@ -2,6 +2,7 @@
 /* Persistence boundary. UI windows contain summaries; complete cards are read on demand. */
 (() => {
   const clone = value => structuredClone(value);
+  const pomodoroError = message => Object.assign(new Error(message), { name: 'PomodoroStateError' });
   const dateKey = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const clean = row => Object.fromEntries(Object.entries(row).filter(([key]) => !key.startsWith('_')));
   const meta = row => Object.fromEntries(Object.entries(clean(row)).filter(([key]) => !['lists', 'cards', 'cardCount', 'listCount', 'wipCount'].includes(key)));
@@ -38,7 +39,11 @@
       this.db.version(2).stores({
         images: 'id, boardId, [boardId+cardId], created'
       });
+      this.db.version(3).stores({
+        pomodoroHistory: 'id, boardId, [boardId+cardId], completedAt'
+      });
       this.pendingImages = new Map();
+      this.pendingPomodoroHistory = new Map();
       this.revision = 0;
       this.baseline = new Map();
       this.rebalances = [];
@@ -165,6 +170,70 @@
         }
         return ids;
       });
+    }
+    static defaultPomodoro() {
+      return { phase: 'work', status: 'idle', remaining: 25 * 60000, deadline: null, cycles: 0,
+        work: 25, short: 5, long: 15, card: null, sessionId: null, startedAt: null };
+    }
+    async readPomodoro() {
+      return (await this.db.settings.get('pomodoro'))?.value || Store.defaultPomodoro();
+    }
+    async changePomodoro(action, payload = {}) {
+      const result = await this.db.transaction('rw', this.db.settings, this.db.cards, this.db.pomodoroHistory, async () => {
+        const timer = await this.readPomodoro(), now = Date.now();
+        let completed = false, completedPhase = null;
+        if (timer.status === 'running' && timer.deadline <= now) {
+          completedPhase = timer.phase;
+          timer.status = 'complete'; timer.remaining = 0; timer.deadline = null;
+          if (timer.phase === 'work') {
+            timer.cycles++;
+            await this.db.pomodoroHistory.add({ id: timer.sessionId, startedAt: timer.startedAt, completedAt: now,
+              duration: timer.work, boardId: timer.card?.boardId || null, cardId: timer.card?.id || null,
+              cardTitle: timer.card?.title || null });
+          }
+          completed = true;
+        }
+        if (action === 'start') {
+          if (timer.status === 'complete') {
+            timer.phase = timer.phase === 'work' ? (timer.cycles % 4 === 0 ? 'long' : 'short') : 'work';
+            timer.remaining = timer[timer.phase] * 60000;
+            timer.status = 'idle';
+          }
+          if (timer.status !== 'running') {
+            if (timer.status === 'idle') { timer.sessionId = crypto.randomUUID(); timer.startedAt = now; }
+            timer.deadline = now + timer.remaining; timer.status = 'running';
+          }
+        } else if (action === 'pause' && timer.status === 'running') {
+          timer.remaining = Math.max(0, timer.deadline - now); timer.deadline = null; timer.status = 'paused';
+        } else if (action === 'reset') {
+          timer.phase = 'work'; timer.status = 'idle'; timer.remaining = timer.work * 60000;
+          timer.deadline = null; timer.cycles = 0; timer.sessionId = null; timer.startedAt = null;
+        } else if (action === 'configure') {
+          if (timer.status === 'running' || timer.status === 'paused') throw pomodoroError('Reset the timer before changing durations.');
+          for (const key of ['work', 'short', 'long']) {
+            if (!Number.isInteger(payload[key]) || payload[key] < 1 || payload[key] > 180) throw pomodoroError('Durations must be whole minutes between 1 and 180.');
+            timer[key] = payload[key];
+          }
+          if (timer.status === 'idle') timer.remaining = timer[timer.phase] * 60000;
+        } else if (action === 'link') {
+          if (timer.status === 'running' || timer.status === 'paused') throw pomodoroError('Reset the timer before changing the linked card.');
+          const card = await this.db.cards.get([payload.boardId, payload.id]);
+          if (!card) throw pomodoroError('The selected card no longer exists.');
+          timer.card = { boardId: card.boardId, id: card.id, title: card.title };
+        } else if (action === 'unlink') {
+          if (timer.status === 'running' || timer.status === 'paused') throw pomodoroError('Reset the timer before changing the linked card.');
+          timer.card = null;
+        } else if (action !== 'tick' && !['start', 'pause', 'reset', 'configure', 'link', 'unlink'].includes(action)) {
+          throw new Error('Unknown Pomodoro action.');
+        }
+        if (action !== 'tick' || completed) await this.db.settings.put({ key: 'pomodoro', value: timer });
+        return { timer, completed, completedPhase };
+      });
+      if (action !== 'tick' || result.completed) this.onpomodoro?.();
+      return result;
+    }
+    stagePomodoroHistory(entries) {
+      entries.forEach(entry => this.pendingPomodoroHistory.set(entry.id, clone(entry)));
     }
     summary(row) {
       return {
@@ -299,11 +368,13 @@
         });
       });
     }
-    async exportState(boardIds) {
+    async exportState(boardIds, includeUnlinked = false) {
       return this.db.transaction('r', this.tables(), async () => {
         const state = await this.readExportState();
         if (boardIds) state.boards = state.boards.filter(b => boardIds.includes(b.id));
         for (const b of state.boards) await this.hydrate(b);
+        const history = (await this.db.pomodoroHistory.toArray()).filter(entry =>
+          !boardIds || (entry.boardId && boardIds.includes(entry.boardId)) || (includeUnlinked && !entry.boardId));
         return {
           version: 2, theme: state.theme,
           boards: state.boards.map(b => ({
@@ -312,7 +383,8 @@
               cards: l.cards.map(c => Object.fromEntries(Object.entries(clean(c)).filter(([k]) => !['boardId', 'listId', 'position', 'archivedKey', 'searchPrefix', 'searchSuffix', 'hasDesc', 'checkCount', 'checkDone', 'commentCount'].includes(k))))
             }))
           })),
-          templates: state.templates.map(t => Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'position')))
+          templates: state.templates.map(t => Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'position'))),
+          ...(history.length ? { pomodoroHistory: history } : {})
         };
       });
     }
@@ -351,7 +423,7 @@
     }
     async exportBackup(boardIds, includeTemplates = true) {
       const { state, images } = await this.db.transaction('r', this.tables(), async () => ({
-        state: await this.exportState(boardIds),
+        state: await this.exportState(boardIds, includeTemplates),
         images: boardIds ? await this.db.images.where('boardId').anyOf(boardIds).toArray() : await this.db.images.toArray()
       }));
       if (!includeTemplates) delete state.templates;
@@ -451,10 +523,11 @@
         if (!old || JSON.stringify(old.value) !== JSON.stringify(entry.value)) changes.push({ ...entry, old: old?.value });
       }
       for (const [id, entry] of this.baseline) if (!next.has(id)) changes.push({ ...entry, old: entry.value, value: undefined });
-      if (!changes.length && !this.pendingImages.size) return null;
+      if (!changes.length && !this.pendingImages.size && !this.pendingPomodoroHistory.size) return null;
       const expected = this.revision;
       const undo = [];
       const positions = new Map();
+      let pomodoroChanged = false;
       await this.db.transaction('rw', this.tables(), async () => {
         const actual = (await this.db.settings.get('revision'))?.value || 0;
         if (actual !== expected) throw new Error('Another tab has modified the data. Export your draft and reload before continuing.');
@@ -486,6 +559,34 @@
         for (const c of changes) {
           await remember(c.table, c.key, c.value);
           if (c.table === 'cards' && !c.value) await remember('cardDetails', c.key, undefined);
+        }
+        const deletedCards = undo.filter(entry => entry.table === 'cards' && entry.value);
+        for (const entry of deletedCards) {
+          if (await this.db.cards.get(entry.key)) continue;
+          for (const item of await this.db.pomodoroHistory.where('[boardId+cardId]').equals(entry.key).toArray()) {
+            await remember('pomodoroHistory', item.id, undefined);
+            pomodoroChanged = true;
+          }
+          const saved = await this.db.settings.get('pomodoro');
+          if (saved?.value.card?.boardId === entry.key[0] && saved.value.card.id === entry.key[1]) {
+            const timer = saved.value;
+            if (timer.status === 'running') {
+              timer.remaining = Math.max(0, timer.deadline - Date.now());
+              timer.deadline = null; timer.status = 'paused';
+            }
+            undo.push({ table: 'settings', key: 'pomodoro', value: saved });
+            await this.db.settings.delete('pomodoro');
+            pomodoroChanged = true;
+          }
+        }
+        for (const entry of this.pendingPomodoroHistory.values()) {
+          const existing = await this.db.pomodoroHistory.get(entry.id);
+          if (existing && JSON.stringify(existing) !== JSON.stringify(entry)) throw new Error('Conflicting Pomodoro session in backup.');
+          if (!existing) {
+            if (entry.cardId && !await this.db.cards.get([entry.boardId, entry.cardId])) throw new Error('A Pomodoro session references a missing card.');
+            await remember('pomodoroHistory', entry.id, entry);
+            pomodoroChanged = true;
+          }
         }
         const removedCards = undo.filter(entry => entry.table === 'cards' && entry.value?.imageIds?.length);
         for (const entry of removedCards) {
@@ -538,6 +639,7 @@
       });
       this.revision++;
       this.pendingImages.clear();
+      this.pendingPomodoroHistory.clear();
       this.rebalances = [];
       for (const b of state.boards) for (const l of b.lists) for (const c of l.cards) {
         const position = positions.get(JSON.stringify([b.id, c.id]));
@@ -549,11 +651,15 @@
       }
       this.baseline = next;
       this.oncommit?.();
+      if (pomodoroChanged) this.onpomodoro?.();
       return { entries: undo, revision: this.revision };
     }
     async undo(change) {
       await this.db.transaction('rw', this.tables(), async () => {
         if ((await this.db.settings.get('revision'))?.value !== change.revision) throw new Error('Cannot undo: later changes exist.');
+        if (change.entries.some(entry => entry.table === 'settings' && entry.key === 'pomodoro') && await this.db.settings.get('pomodoro')) {
+          throw pomodoroError('Cannot restore the timer because another Pomodoro has been started.');
+        }
         const affected = (await this.db.boards.toArray()).map(board => board.id);
         const wipBefore = await this.wipSnapshot(affected, change.entries);
         for (const entry of [...change.entries].reverse()) {
@@ -567,6 +673,7 @@
       });
       this.revision = change.revision + 1;
       this.oncommit?.();
+      if (change.entries.some(entry => entry.table === 'pomodoroHistory' || (entry.table === 'settings' && entry.key === 'pomodoro'))) this.onpomodoro?.();
     }
     async listKeys(board, list, filters, q, archived = false, range = null) {
       const labels = new Map(board.labels.map(l => [l.id, l.name]));
